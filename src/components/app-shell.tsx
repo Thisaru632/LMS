@@ -5,8 +5,11 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   Award,
+  BarChart3,
+  Bell,
   BookOpen,
   Building2,
+  Calendar,
   ClipboardCheck,
   GraduationCap,
   LayoutDashboard,
@@ -42,8 +45,11 @@ export function AppShell({
   const navItems = [
     { href: `/${locale}/dashboard`, label: t("nav.dashboard"), icon: LayoutDashboard, show: true },
     { href: `/${locale}/courses`, label: t("nav.courses"), icon: BookOpen, show: true },
+    { href: `/${locale}/calendar`, label: "Calendar", icon: Calendar, show: true },
+    { href: `/${locale}/notifications`, label: "Notifications", icon: Bell, show: true },
     { href: `/${locale}/certificates`, label: "Certificates", icon: Award, show: true },
     { href: `/${locale}/supervisor/queue`, label: "Supervisor Queue", icon: ClipboardCheck, show: actor.role === "SUPERVISOR" || actor.role === "SUPER_ADMIN" },
+    { href: `/${locale}/reports`, label: "Reports", icon: BarChart3, show: isAdmin || actor.role === "MANAGEMENT" || actor.role === "SUPERVISOR" },
     { href: `/${locale}/admin/registrations`, label: t("nav.registrations"), icon: UserCheck, show: isAdmin },
     { href: `/${locale}/admin/users`, label: t("nav.users"), icon: Users, show: isAdmin || actor.role === "SUPERVISOR" },
     { href: `/${locale}/admin/organization`, label: t("nav.organization"), icon: Building2, show: isAdmin },
