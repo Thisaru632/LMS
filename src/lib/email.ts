@@ -1,0 +1,53 @@
+import fs from "fs/promises";
+import path from "path";
+import crypto from "crypto";
+import { getEnv } from "./env";
+
+export interface OutboundEmail {
+  id: string;
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+  template: "password_setup" | "password_reset" | "registration_rejected" | "notification";
+  sentAt: string;
+}
+
+const devOutboxMemory: OutboundEmail[] = [];
+
+export function getDevSentEmails(): OutboundEmail[] {
+  return [...devOutboxMemory];
+}
+
+export function clearDevSentEmails() {
+  devOutboxMemory.length = 0;
+}
+
+export async function sendEmail(
+  msg: Omit<OutboundEmail, "id" | "sentAt">
+): Promise<OutboundEmail> {
+  const env = getEnv();
+  const record: OutboundEmail = {
+    ...msg,
+    id: crypto.randomUUID(),
+    sentAt: new Date().toISOString(),
+  };
+
+  if (env.EMAIL_ADAPTER === "dev_mock") {
+    devOutboxMemory.push(record);
+    if (env.NODE_ENV !== "test") {
+      const mailboxDir = path.resolve(process.cwd(), ".dev-mailbox");
+      await fs.mkdir(mailboxDir, { recursive: true });
+      await fs.writeFile(
+        path.join(mailboxDir, `${Date.now()}-${record.id}.json`),
+        JSON.stringify(record, null, 2),
+        "utf8"
+      );
+    }
+    return record;
+  }
+
+  throw new Error(
+    `Email adapter '${env.EMAIL_ADAPTER}' requires verified production credentials before sending live emails.`
+  );
+}

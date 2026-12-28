@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+:root {
+  /* Placeholder Senu Cabs & Tours blue/green brand tokens (pending DEC-01 approval) */
+  --brand-primary: #0b4f6c;
+  --brand-primary-hover: #083c52;
+  --brand-accent: #0f9d76;
+  --brand-accent-soft: #e6f7f2;
+  --surface-bg: #f4f7f9;
+  --surface-card: #ffffff;
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --border-subtle: #dbe4ec;
+}
+
+body {
+  background-color: var(--surface-bg);
+  color: var(--text-primary);
+  font-family: var(--font-noto-sans), var(--font-noto-sinhala), var(--font-noto-tamil), system-ui, sans-serif;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Focus ring accessibility baseline (WCAG 2.1 AA) */
+*:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}

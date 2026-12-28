@@ -1,0 +1,71 @@
+import { z } from "zod";
+
+const DEV_FALLBACK_PII_KEY =
+  "0000000000000000000000000000000000000000000000000000000000000000";
+const DEV_FALLBACK_NIC_KEY =
+  "1111111111111111111111111111111111111111111111111111111111111111";
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  APP_BASE_URL: z.string().url().default("http://localhost:3000"),
+  APP_TIMEZONE: z.string().default("Asia/Colombo"),
+  MONGODB_URI: z.string().optional(),
+  MONGODB_DB_NAME: z.string().default("senu_lms_dev"),
+  PII_ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, "PII_ENCRYPTION_KEY must be 64 hex chars (32 bytes)")
+    .default(DEV_FALLBACK_PII_KEY),
+  NIC_INDEX_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, "NIC_INDEX_KEY must be 64 hex chars (32 bytes)")
+    .default(DEV_FALLBACK_NIC_KEY),
+  SESSION_IDLE_TIMEOUT_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
+  SESSION_ABSOLUTE_TIMEOUT_HOURS: z.coerce.number().int().min(1).max(168).default(12),
+  STORAGE_ADAPTER: z.enum(["dev_local", "r2_s3"]).default("dev_local"),
+  LOCAL_STORAGE_DIR: z.string().default("./private-uploads"),
+  EMAIL_ADAPTER: z.enum(["dev_mock", "smtp", "resend", "brevo"]).default("dev_mock"),
+  EMAIL_FROM: z
+    .string()
+    .default("SENU Training Academy <no-reply@academy.senutours.lk>"),
+  ALLOW_TEST_SEED: z
+    .string()
+    .optional()
+    .transform((v) => v === "true"),
+});
+
+export type AppEnv = z.infer<typeof envSchema>;
+
+let cachedEnv: AppEnv | null = null;
+
+export function getEnv(): AppEnv {
+  if (cachedEnv) return cachedEnv;
+  const parsed = envSchema.parse(process.env);
+
+  if (parsed.NODE_ENV === "production") {
+    if (
+      parsed.PII_ENCRYPTION_KEY === DEV_FALLBACK_PII_KEY ||
+      parsed.NIC_INDEX_KEY === DEV_FALLBACK_NIC_KEY
+    ) {
+      throw new Error(
+        "Refusing to start in production with default development encryption keys."
+      );
+    }
+    if (parsed.STORAGE_ADAPTER === "dev_local") {
+      throw new Error(
+        "Local private storage adapter is blocked in production until an approved private object storage provider is configured."
+      );
+    }
+    if (parsed.EMAIL_ADAPTER === "dev_mock") {
+      throw new Error(
+        "Mock email adapter is blocked in production until an approved email provider is configured."
+      );
+    }
+  }
+
+  cachedEnv = parsed;
+  return parsed;
+}
+
+export function resetEnvCacheForTests() {
+  cachedEnv = null;
+}
