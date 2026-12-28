@@ -3,10 +3,31 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { getEnv } from "@/lib/env";
 import { AuthError } from "@/modules/rbac/guard";
-import type { AuthActor } from "@/modules/rbac/types";
+import {
+  ROLE_DEFAULT_PERMISSIONS,
+  type AuthActor,
+} from "@/modules/rbac/types";
 import { validateSession } from "./service";
 
 export const SESSION_COOKIE_NAME = "senu_lms_session";
+
+const DEV_PREVIEW_ACTOR: AuthActor = {
+  userId: "000000000000000000000000",
+  lmsId: "LMS-PREVIEW",
+  username: "dev_preview_admin",
+  email: "preview.admin@example.invalid",
+  fullName: "[DEV PREVIEW] Senu Academy Owner",
+  role: "SUPER_ADMIN",
+  permissions: ROLE_DEFAULT_PERMISSIONS.SUPER_ADMIN,
+  orgScope: { global: true },
+  sessionId: "dev-preview-session",
+  sessionVersion: 1,
+};
+
+export function isDevPreviewNoDb(): boolean {
+  const env = getEnv();
+  return env.NODE_ENV === "development" && env.DEV_PREVIEW_BYPASS_AUTH;
+}
 
 export async function setSessionCookie(rawToken: string, expiresAt: Date) {
   const env = getEnv();
@@ -35,7 +56,12 @@ export async function clearSessionCookie() {
 export async function getCurrentActor(): Promise<AuthActor | null> {
   const cookieStore = await cookies();
   const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!rawToken) return null;
+  if (!rawToken) {
+    if (isDevPreviewNoDb()) {
+      return DEV_PREVIEW_ACTOR;
+    }
+    return null;
+  }
   return validateSession(rawToken);
 }
 

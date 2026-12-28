@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:migrate:dry-run": "tsx scripts/migrate.ts --dry-run",
-    "db:seed:test": "tsx scripts/seed-test.ts"
+    "db:seed:test": "tsx scripts/seed-test.ts",
+    "bootstrap:super-admin": "tsx scripts/bootstrap-super-admin.ts"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.3",

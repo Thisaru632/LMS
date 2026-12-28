@@ -31,6 +31,10 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === "true"),
+  DEV_PREVIEW_BYPASS_AUTH: z
+    .string()
+    .optional()
+    .transform((v) => v === "true"),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
@@ -42,6 +46,11 @@ export function getEnv(): AppEnv {
   const parsed = envSchema.parse(process.env);
 
   if (parsed.NODE_ENV === "production") {
+    if (parsed.DEV_PREVIEW_BYPASS_AUTH) {
+      throw new Error(
+        "DEV_PREVIEW_BYPASS_AUTH is strictly forbidden in production."
+      );
+    }
     if (
       parsed.PII_ENCRYPTION_KEY === DEV_FALLBACK_PII_KEY ||
       parsed.NIC_INDEX_KEY === DEV_FALLBACK_NIC_KEY

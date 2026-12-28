@@ -40,10 +40,10 @@ export function AppShell({
   const navItems = [
     { href: `/${locale}/dashboard`, label: t("nav.dashboard"), icon: LayoutDashboard, show: true },
     { href: `/${locale}/courses`, label: t("nav.courses"), icon: BookOpen, show: true },
-    { href: `/${locale}/dashboard#registrations`, label: t("nav.registrations"), icon: UserCheck, show: isAdmin },
-    { href: `/${locale}/dashboard#users`, label: t("nav.users"), icon: Users, show: isAdmin || actor.role === "SUPERVISOR" },
-    { href: `/${locale}/dashboard#organization`, label: t("nav.organization"), icon: Building2, show: isAdmin },
-    { href: `/${locale}/dashboard#audit`, label: t("nav.audit"), icon: ShieldCheck, show: actor.role === "SUPER_ADMIN" },
+    { href: `/${locale}/admin/registrations`, label: t("nav.registrations"), icon: UserCheck, show: isAdmin },
+    { href: `/${locale}/admin/users`, label: t("nav.users"), icon: Users, show: isAdmin || actor.role === "SUPERVISOR" },
+    { href: `/${locale}/admin/organization`, label: t("nav.organization"), icon: Building2, show: isAdmin },
+    { href: `/${locale}/admin/audit`, label: t("nav.audit"), icon: ShieldCheck, show: actor.role === "SUPER_ADMIN" },
   ].filter((i) => i.show);
 
   return (
@@ -56,6 +56,11 @@ export function AppShell({
       </a>
 
       <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-white/95 backdrop-blur">
+        {actor.lmsId === "LMS-PREVIEW" && (
+          <div className="bg-amber-500 px-4 py-1.5 text-center text-xs font-semibold text-amber-950">
+            LOCAL DEV PREVIEW ONLY — Login temporarily bypassed (no database connected). Strictly disabled in production.
+          </div>
+        )}
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--brand-primary)] to-[var(--brand-accent)] text-white shadow-sm">

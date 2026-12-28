@@ -129,6 +129,48 @@ export async function createOrgEntity(
   return { id, ...doc };
 }
 
+export const updateOrgEntitySchema = orgEntityInputSchema
+  .omit({ code: true })
+  .partial()
+  .strict();
+
+export async function updateOrgEntity(
+  actor: AuthActor,
+  entityType: OrgEntityType,
+  id: string,
+  input: z.infer<typeof updateOrgEntitySchema>
+) {
+  assertPermission(actor, "org:manage");
+  if (!ObjectId.isValid(id)) {
+    throw new AuthError("Invalid entity ID.", 400, "INVALID_ID");
+  }
+  const col = await getCollection<OrgEntityDoc>(entityType);
+  const updated = await col.findOneAndUpdate(
+    { _id: new ObjectId(id) },
+    { $set: { ...input, updatedAt: new Date() } },
+    { returnDocument: "after" }
+  );
+  if (!updated) throw new AuthError("Organization entity not found.", 404, "NOT_FOUND");
+
+  await writeAuditLog({
+    actorId: actor.userId,
+    actorRole: actor.role,
+    action: input.active === false ? "org.entity_archived" : "org.entity_updated",
+    resourceType: entityType,
+    resourceId: id,
+    metadata: { active: updated.active },
+  });
+
+  return {
+    id: updated._id!.toHexString(),
+    code: updated.code,
+    name: updated.name,
+    sortOrder: updated.sortOrder,
+    active: updated.active,
+    liveClassLanguage: updated.liveClassLanguage,
+  };
+}
+
 export async function createSupervisorDelegation(
   actor: AuthActor,
   input: z.infer<typeof createDelegationSchema>

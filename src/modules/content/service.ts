@@ -40,6 +40,7 @@ export const createCourseSchema = z
     description: localizedStringSchema,
     targetAudience: z.enum(["CALL_CENTER", "PARTNER_PROGRAMME", "ALL"]).default("ALL"),
     prerequisites: z.array(z.string()).default([]),
+    approvedLocales: z.array(z.enum(["en", "si", "ta"])).default(["en"]),
     isTestPlaceholder: z.boolean().default(false),
     gatesConfig: z
       .object({
@@ -73,6 +74,7 @@ export interface CourseDoc {
   description: { en: string; si?: string; ta?: string };
   targetAudience: "CALL_CENTER" | "PARTNER_PROGRAMME" | "ALL";
   prerequisites: string[];
+  approvedLocales?: ("en" | "si" | "ta")[];
   isTestPlaceholder: boolean;
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   latestVersionNumber: number;
@@ -150,6 +152,52 @@ export async function listCourses(
   };
 }
 
+/**
+ * DFS prerequisite cycle detection across course codes.
+ * Rejects self-references (A -> A) and indirect cycles (A -> B -> A).
+ */
+export async function assertNoPrerequisiteCycle(
+  courseCode: string,
+  newPrerequisites: string[]
+): Promise<void> {
+  if (newPrerequisites.includes(courseCode)) {
+    throw new AuthError(
+      `Prerequisite cycle detected: course '${courseCode}' cannot depend on itself.`,
+      400,
+      "PREREQUISITE_CYCLE"
+    );
+  }
+  if (newPrerequisites.length === 0) return;
+
+  const col = await getCollection<CourseDoc>("courses");
+  const allCourses = await col
+    .find({}, { projection: { code: 1, prerequisites: 1 } })
+    .toArray();
+  const graph = new Map<string, string[]>();
+  for (const c of allCourses) {
+    graph.set(c.code, c.prerequisites ?? []);
+  }
+  graph.set(courseCode, newPrerequisites);
+
+  const visited = new Set<string>();
+  const stack = [...newPrerequisites];
+  while (stack.length > 0) {
+    const curr = stack.pop()!;
+    if (curr === courseCode) {
+      throw new AuthError(
+        `Prerequisite cycle detected involving course '${courseCode}'.`,
+        400,
+        "PREREQUISITE_CYCLE"
+      );
+    }
+    if (visited.has(curr)) continue;
+    visited.add(curr);
+    for (const next of graph.get(curr) ?? []) {
+      stack.push(next);
+    }
+  }
+}
+
 export async function createCourse(
   actor: AuthActor,
   input: z.infer<typeof createCourseSchema>
@@ -160,6 +208,7 @@ export async function createCourse(
   if (dup) {
     throw new AuthError(`Course code '${input.code}' already exists.`, 409, "DUPLICATE_CODE");
   }
+  await assertNoPrerequisiteCycle(input.code, input.prerequisites);
 
   const now = new Date();
   const doc: CourseDoc = {
@@ -196,6 +245,13 @@ export async function updateCourse(
     throw new AuthError("Invalid course ID.", 400, "INVALID_ID");
   }
   const col = await getCollection<CourseDoc>("courses");
+  const existing = await col.findOne({ _id: new ObjectId(courseId) });
+  if (!existing) throw new AuthError("Course not found.", 404, "NOT_FOUND");
+
+  if (input.prerequisites) {
+    await assertNoPrerequisiteCycle(input.code ?? existing.code, input.prerequisites);
+  }
+
   const updated = await col.findOneAndUpdate(
     { _id: new ObjectId(courseId) },
     { $set: { ...input, updatedAt: new Date() } },
@@ -226,6 +282,18 @@ export async function publishCourse(actor: AuthActor, courseId: string) {
 
   const course = await coursesCol.findOne({ _id: new ObjectId(courseId) });
   if (!course) throw new AuthError("Course not found.", 404, "NOT_FOUND");
+
+  // Tri-language publish guard: every declared approved locale must have title & description
+  const approvedLocales = course.approvedLocales ?? ["en"];
+  for (const loc of approvedLocales) {
+    if (!course.title[loc]?.trim() || !course.description[loc]?.trim()) {
+      throw new AuthError(
+        `Cannot publish: approved locale '${loc}' is missing required title or description.`,
+        400,
+        "INCOMPLETE_LOCALIZATION"
+      );
+    }
+  }
 
   const nextVersion = course.latestVersionNumber + 1;
   const now = new Date();

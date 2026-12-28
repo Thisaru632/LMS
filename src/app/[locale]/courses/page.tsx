@@ -1,8 +1,42 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { getCurrentActor } from "@/modules/identity/http";
+import { getEnv } from "@/lib/env";
+import { getCurrentActor, isDevPreviewNoDb } from "@/modules/identity/http";
 import { listCourses } from "@/modules/content/service";
 import { AppShell } from "@/components/app-shell";
+
+const DEV_PREVIEW_COURSES = [
+  {
+    id: "preview-1",
+    code: "TEST-CC-001",
+    status: "PUBLISHED" as const,
+    title: {
+      en: "[TEST ONLY] Call Center Orientation Shell",
+      si: "[TEST ONLY] ඇමතුම් මධ්‍යස්ථාන හඳුන්වාදීම",
+      ta: "[TEST ONLY] அழைப்பு மைய அறிமுகம்",
+    },
+    description: {
+      en: "Synthetic placeholder course shell awaiting Senu-approved training materials.",
+      si: "සෙනු අනුමත පුහුණු ද්‍රව්‍ය සඳහා වෙන්කළ ආදර්ශ පාඨමාලාවකි.",
+      ta: "செனு அங்கீகரித்த பயிற்சிப் பொருட்களுக்கான மாதிரி பாடநெறி.",
+    },
+    gatesConfig: { minVideoCoveragePct: 90, mcqPassMarkPct: 75 },
+  },
+  {
+    id: "preview-2",
+    code: "TEST-PP-001",
+    status: "DRAFT" as const,
+    title: {
+      en: "[TEST ONLY] Partner Programme Coordinator Basics",
+      si: "[TEST ONLY] හවුල්කාර වැඩසටහන් සම්බන්ධීකාරක මූලික පුහුණුව",
+    },
+    description: {
+      en: "Placeholder shell demonstrating missing-translation indicator in Tamil.",
+      si: "දෙමළ පරිවර්තනය අපේක්ෂිත බව පෙන්වන ආදර්ශ පාඨමාලාවකි.",
+    },
+    gatesConfig: { minVideoCoveragePct: 90, mcqPassMarkPct: 70 },
+  },
+];
 
 export default async function CoursesPage({
   params,
@@ -16,7 +50,11 @@ export default async function CoursesPage({
   }
 
   const t = await getTranslations({ locale });
-  const { items } = await listCourses(actor);
+  const env = getEnv();
+  const items =
+    isDevPreviewNoDb() && !env.MONGODB_URI
+      ? DEV_PREVIEW_COURSES
+      : (await listCourses(actor)).items;
   const locKey = locale as "en" | "si" | "ta";
 
   return (

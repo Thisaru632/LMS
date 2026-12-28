@@ -253,6 +253,7 @@ describe("Phase 01 Core Platform — Lifecycle, RBAC, Concurrency & Audit", () =
         description: { en: "Should fail" },
         targetAudience: "ALL",
         prerequisites: [],
+        approvedLocales: ["en"],
         isTestPlaceholder: true,
         gatesConfig: {
           minVideoCoveragePct: 90,
@@ -274,6 +275,7 @@ describe("Phase 01 Core Platform — Lifecycle, RBAC, Concurrency & Audit", () =
       description: { en: "Placeholder shell" },
       targetAudience: "CALL_CENTER",
       prerequisites: [],
+      approvedLocales: ["en"],
       isTestPlaceholder: true,
       gatesConfig: {
         minVideoCoveragePct: 90,

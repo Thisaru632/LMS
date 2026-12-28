@@ -128,6 +128,14 @@ export default function LoginPage() {
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "..." : t("auth.signInButton")}
           </Button>
+          <div className="text-right">
+            <Link
+              href={`/${locale}/auth/forgot-password`}
+              className="text-xs font-medium text-[var(--brand-primary)] hover:underline"
+            >
+              {t("auth.forgotPassword")}
+            </Link>
+          </div>
         </form>
 
         <div className="mt-6 border-t border-[var(--border-subtle)] pt-4 text-center text-sm text-[var(--text-muted)]">
