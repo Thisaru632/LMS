@@ -51,9 +51,96 @@ export const PHASE_01_INDEXES: MigrationIndexSpec[] = [
   { collection: "auditLogs", key: { resourceType: 1, resourceId: 1 }, options: { name: "idx_audit_resource" } },
 ];
 
+export const PHASE_02_INDEXES: MigrationIndexSpec[] = [
+  // Assignment Rules & Enrollments
+  {
+    collection: "assignmentRules",
+    key: { active: 1, departmentId: 1, designationId: 1, employeeLevelId: 1 },
+    options: { name: "idx_assignmentRules_match" },
+  },
+  {
+    collection: "enrollments",
+    key: { userId: 1, courseId: 1, courseVersionNumber: 1 },
+    options: { unique: true, name: "uniq_enrollments_user_course_ver" },
+  },
+  {
+    collection: "enrollments",
+    key: { userId: 1, status: 1, dueAt: 1 },
+    options: { name: "idx_enrollments_user_status" },
+  },
+  // Video Progress
+  {
+    collection: "videoProgress",
+    key: { enrollmentId: 1, lessonId: 1 },
+    options: { unique: true, name: "uniq_videoProgress_enroll_lesson" },
+  },
+  // Question Banks & Exam Attempts
+  {
+    collection: "questionBanks",
+    key: { courseId: 1, active: 1, versionNumber: 1 },
+    options: { name: "idx_questionBanks_course" },
+  },
+  {
+    collection: "examAttempts",
+    key: { enrollmentId: 1, attemptNumber: 1 },
+    options: { unique: true, name: "uniq_examAttempts_enroll_num" },
+  },
+  {
+    collection: "examAttempts",
+    key: { userId: 1, submittedAt: -1 },
+    options: { name: "idx_examAttempts_user" },
+  },
+  // Practical Submissions & Approvals
+  {
+    collection: "practicalSubmissions",
+    key: { enrollmentId: 1, createdAt: -1 },
+    options: { name: "idx_practical_enroll" },
+  },
+  {
+    collection: "completionApprovals",
+    key: { enrollmentId: 1, decidedAt: -1 },
+    options: { name: "idx_approvals_enroll" },
+  },
+  // Certificates (unique per enrollment & unique certificateId)
+  {
+    collection: "certificates",
+    key: { certificateId: 1 },
+    options: { unique: true, name: "uniq_certificates_certId" },
+  },
+  {
+    collection: "certificates",
+    key: { enrollmentId: 1 },
+    options: { unique: true, name: "uniq_certificates_enrollmentId" },
+  },
+  {
+    collection: "certificates",
+    key: { userId: 1, issuedAt: -1 },
+    options: { name: "idx_certificates_user" },
+  },
+  // Durable Internal Domain Events (for Phase 03 notification delivery)
+  {
+    collection: "domainEvents",
+    key: { idempotencyKey: 1 },
+    options: { unique: true, name: "uniq_domainEvents_idempotency" },
+  },
+  {
+    collection: "domainEvents",
+    key: { status: 1, createdAt: 1 },
+    options: { name: "idx_domainEvents_status" },
+  },
+];
+
 export async function applyPhase01Indexes(db: Db, dryRun = false): Promise<string[]> {
+  return applyIndexSpecs(db, [...PHASE_01_INDEXES, ...PHASE_02_INDEXES], dryRun);
+}
+
+async function applyIndexSpecs(
+  db: Db,
+  specs: MigrationIndexSpec[],
+  dryRun = false
+): Promise<string[]> {
   const log: string[] = [];
-  for (const spec of PHASE_01_INDEXES) {
+  for (const spec of specs) {
     const desc = `${spec.collection}.${spec.options?.name ?? JSON.stringify(spec.key)}`;
     if (dryRun) {
       log.push(`[DRY-RUN] Would ensure index ${desc}`);
