@@ -1,0 +1,143 @@
+import crypto from "crypto";
+import fs from "fs/promises";
+import path from "path";
+import { getEnv } from "./env";
+import { sha256Hex } from "./crypto";
+
+export type FileCategory = "profile_photo" | "course_material" | "practical_evidence";
+
+export interface StoredFileMeta {
+  storageKey: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  scanStatus: "UNSCANNED_DEV" | "PENDING" | "CLEAN";
+  originalExt: string;
+}
+
+const MAX_SIZES: Record<FileCategory, number> = {
+  profile_photo: 2 * 1024 * 1024, // 2 MB
+  course_material: 10 * 1024 * 1024, // 10 MB
+  practical_evidence: 10 * 1024 * 1024, // 10 MB
+};
+
+/**
+ * Magic-byte signature detection to prevent spoofed file extensions/MIME types.
+ */
+export function detectFileSignature(buf: Buffer): { mime: string; ext: string } | null {
+  if (buf.length < 4) return null;
+
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { mime: "image/jpeg", ext: "jpg" };
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  ) {
+    return { mime: "image/png", ext: "png" };
+  }
+  // WebP: RIFF....WEBP
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return { mime: "image/webp", ext: "webp" };
+  }
+  // PDF: %PDF
+  if (buf.subarray(0, 4).toString("ascii") === "%PDF") {
+    return { mime: "application/pdf", ext: "pdf" };
+  }
+  // DOCX (ZIP header PK\x03\x04)
+  if (buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
+    return {
+      mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      ext: "docx",
+    };
+  }
+
+  return null;
+}
+
+const ALLOWED_MIMES: Record<FileCategory, Set<string>> = {
+  profile_photo: new Set(["image/jpeg", "image/png", "image/webp"]),
+  course_material: new Set([
+    "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+  ]),
+  practical_evidence: new Set([
+    "application/pdf",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+  ]),
+};
+
+export async function savePrivateFile(
+  category: FileCategory,
+  buffer: Buffer
+): Promise<StoredFileMeta> {
+  const env = getEnv();
+  if (buffer.length === 0) {
+    throw new Error("Empty file upload is not allowed.");
+  }
+  if (buffer.length > MAX_SIZES[category]) {
+    throw new Error(
+      `File exceeds maximum allowed size of ${Math.round(MAX_SIZES[category] / (1024 * 1024))} MB.`
+    );
+  }
+
+  const detected = detectFileSignature(buffer);
+  if (!detected || !ALLOWED_MIMES[category].has(detected.mime)) {
+    throw new Error("Unsupported or mismatched file type signature.");
+  }
+
+  const storageKey = `${category}/${crypto.randomUUID()}.${detected.ext}`;
+  const sha256 = sha256Hex(buffer);
+
+  if (env.STORAGE_ADAPTER === "dev_local") {
+    const baseDir = path.resolve(process.cwd(), env.LOCAL_STORAGE_DIR);
+    const fullPath = path.join(baseDir, storageKey);
+    await fs.mkdir(path.dirname(fullPath), { recursive: true });
+    await fs.writeFile(fullPath, buffer);
+    return {
+      storageKey,
+      mimeType: detected.mime,
+      sizeBytes: buffer.length,
+      sha256,
+      scanStatus: "UNSCANNED_DEV",
+      originalExt: detected.ext,
+    };
+  }
+
+  throw new Error(
+    "Cloudflare R2 / S3 storage adapter requires owner-approved credentials before production use."
+  );
+}
+
+export async function readPrivateFile(storageKey: string): Promise<Buffer> {
+  const env = getEnv();
+  // Prevent path traversal
+  if (storageKey.includes("..") || path.isAbsolute(storageKey)) {
+    throw new Error("Invalid storage key.");
+  }
+
+  if (env.STORAGE_ADAPTER === "dev_local") {
+    const baseDir = path.resolve(process.cwd(), env.LOCAL_STORAGE_DIR);
+    const fullPath = path.resolve(baseDir, storageKey);
+    if (!fullPath.startsWith(baseDir)) {
+      throw new Error("Invalid storage path.");
+    }
+    return fs.readFile(fullPath);
+  }
+
+  throw new Error("Cloudflare R2 / S3 read adapter not configured.");
+}

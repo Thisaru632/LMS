@@ -1,0 +1,61 @@
+{
+  "brand": {
+    "name": "SENU Training Academy",
+    "company": "Senu Cabs & Tours",
+    "tagline": "Standalone Learning & Certification Portal",
+    "previewBadge": "PHASE 01 — PREVIEW SHELL"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "courses": "Courses",
+    "registrations": "Registrations",
+    "users": "Users",
+    "organization": "Organization",
+    "audit": "Audit Log",
+    "login": "Sign In",
+    "register": "Register",
+    "logout": "Sign Out"
+  },
+  "auth": {
+    "loginTitle": "Sign in to SENU Training Academy",
+    "loginSubtitle": "Use your email address or LMS username and password.",
+    "identifierLabel": "Email or Username",
+    "passwordLabel": "Password",
+    "signInButton": "Sign In",
+    "forgotPassword": "Forgot password?",
+    "needAccount": "New team member or partner coordinator?",
+    "registerLink": "Submit Registration",
+    "registerTitle": "Learner Self-Registration",
+    "registerSubtitle": "All 8 personal details are required. Accounts require Admin verification before activation.",
+    "fullName": "Full Name",
+    "nic": "NIC Number (Old 9+V/X or 12-digit)",
+    "dob": "Date of Birth",
+    "profilePhoto": "Profile Photo (JPEG/PNG/WebP, max 2 MB)",
+    "mobile": "Mobile Number",
+    "whatsapp": "WhatsApp Number",
+    "email": "Email Address",
+    "residentialAddress": "Residential Address",
+    "requestedUserType": "Requested User Type",
+    "employeeOption": "Call Center / Internal Employee",
+    "partnerOption": "Partner Programme Booking Coordinator",
+    "submitRegistration": "Submit Application",
+    "registrationSuccess": "Application submitted. An Admin will review your details and email a password-setup link upon approval.",
+    "setupTitle": "Set Your Password",
+    "setupSubtitle": "Create a strong password (min 10 chars, uppercase, lowercase, number) to activate your account.",
+    "setPasswordButton": "Activate Account"
+  },
+  "dashboard": {
+    "welcome": "Welcome back",
+    "roleBadge": "Role",
+    "lmsIdLabel": "LMS ID",
+    "fourGatesTitle": "4-Gate Course Completion Standard",
+    "gate1": "Required Videos ≥ 90% Watched",
+    "gate2": "MCQ Exam Passed",
+    "gate3": "Practical Assessment Passed",
+    "gate4": "Scoped Supervisor Final Approval",
+    "phaseNotice": "Phase 01 Core Platform active. Assignments, video tracking, exams, practicals, and certificates unlock in Phase 02.",
+    "adminQueueTitle": "Registration & User Operations",
+    "coursesTitle": "Course Catalogue & Shells",
+    "emptyState": "No records found yet."
+  }
+}

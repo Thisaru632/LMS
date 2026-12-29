@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+.next/
+out/
+build/
+
+# Environment & Secrets (NEVER commit real secrets)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Local dev private uploads & mock emails
+private-uploads/
+.dev-mailbox/
+
+# Logs & Test artifacts
+npm-debug.log*
+coverage/
+*.tsbuildinfo
+next-env.d.ts
