@@ -3,7 +3,12 @@ import { getTranslations } from "next-intl/server";
 import { getEnv } from "@/lib/env";
 import { getCurrentActor, isDevPreviewNoDb } from "@/modules/identity/http";
 import { listCourses } from "@/modules/content/service";
+import { hasPermission } from "@/modules/rbac/guard";
 import { AppShell } from "@/components/app-shell";
+import {
+  AddCourseButton,
+  CourseLifecycleButtons,
+} from "@/components/course-manager";
 
 const DEV_PREVIEW_COURSES = [
   {
@@ -51,18 +56,21 @@ export default async function CoursesPage({
 
   const t = await getTranslations({ locale });
   const env = getEnv();
-  const items =
-    isDevPreviewNoDb() && !env.MONGODB_URI
-      ? DEV_PREVIEW_COURSES
-      : (await listCourses(actor)).items;
+  const preview = isDevPreviewNoDb() && !env.MONGODB_URI;
+  const items = preview
+    ? DEV_PREVIEW_COURSES
+    : (await listCourses(actor)).items;
   const locKey = locale as "en" | "si" | "ta";
+
+  const canManage = hasPermission(actor, "courses:manage");
 
   return (
     <AppShell locale={locale} actor={actor}>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-[var(--brand-primary)]">
           {t("dashboard.coursesTitle")}
         </h1>
+        {canManage && <AddCourseButton />}
       </div>
 
       {items.length === 0 ? (
@@ -106,6 +114,12 @@ export default async function CoursesPage({
                   <span>Video ≥ {course.gatesConfig.minVideoCoveragePct}%</span>
                   <span>MCQ ≥ {course.gatesConfig.mcqPassMarkPct}%</span>
                 </div>
+                {canManage && !preview && (
+                  <CourseLifecycleButtons
+                    courseId={course.id}
+                    status={course.status}
+                  />
+                )}
               </article>
             );
           })}
