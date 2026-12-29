@@ -35,7 +35,7 @@ export async function sendEmail(
 
   if (env.EMAIL_ADAPTER === "dev_mock") {
     devOutboxMemory.push(record);
-    if (env.NODE_ENV !== "test") {
+    if (env.NODE_ENV !== "test" && process.env.VERCEL !== "1") {
       const mailboxDir = path.resolve(process.cwd(), ".dev-mailbox");
       await fs.mkdir(mailboxDir, { recursive: true });
       await fs.writeFile(

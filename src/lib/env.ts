@@ -35,6 +35,10 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === "true"),
+  ALLOW_PREVIEW_ADAPTERS: z
+    .string()
+    .optional()
+    .transform((v) => v === "true"),
   INTERNAL_CRON_SECRET: z.string().min(16).optional(),
 });
 
@@ -45,6 +49,8 @@ let cachedEnv: AppEnv | null = null;
 export function getEnv(): AppEnv {
   if (cachedEnv) return cachedEnv;
   const parsed = envSchema.parse(process.env);
+  const isVercelPreview =
+    process.env.VERCEL_ENV === "preview" || parsed.ALLOW_PREVIEW_ADAPTERS;
 
   if (parsed.NODE_ENV === "production") {
     if (parsed.DEV_PREVIEW_BYPASS_AUTH) {
@@ -60,12 +66,12 @@ export function getEnv(): AppEnv {
         "Refusing to start in production with default development encryption keys."
       );
     }
-    if (parsed.STORAGE_ADAPTER === "dev_local") {
+    if (parsed.STORAGE_ADAPTER === "dev_local" && !isVercelPreview) {
       throw new Error(
         "Local private storage adapter is blocked in production until an approved private object storage provider is configured."
       );
     }
-    if (parsed.EMAIL_ADAPTER === "dev_mock") {
+    if (parsed.EMAIL_ADAPTER === "dev_mock" && !isVercelPreview) {
       throw new Error(
         "Mock email adapter is blocked in production until an approved email provider is configured."
       );

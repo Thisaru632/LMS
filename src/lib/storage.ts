@@ -104,7 +104,10 @@ export async function savePrivateFile(
   const sha256 = sha256Hex(buffer);
 
   if (env.STORAGE_ADAPTER === "dev_local") {
-    const baseDir = path.resolve(/*turbopackIgnore: true*/ process.cwd(), env.LOCAL_STORAGE_DIR);
+    const baseDir =
+      process.env.VERCEL === "1"
+        ? "/tmp/senu-lms-private-uploads"
+        : path.resolve(/*turbopackIgnore: true*/ process.cwd(), env.LOCAL_STORAGE_DIR);
     const fullPath = path.join(/*turbopackIgnore: true*/ baseDir, storageKey);
     await fs.mkdir(path.dirname(fullPath), { recursive: true });
     await fs.writeFile(fullPath, buffer);
@@ -131,7 +134,10 @@ export async function readPrivateFile(storageKey: string): Promise<Buffer> {
   }
 
   if (env.STORAGE_ADAPTER === "dev_local") {
-    const baseDir = path.resolve(/*turbopackIgnore: true*/ process.cwd(), env.LOCAL_STORAGE_DIR);
+    const baseDir =
+      process.env.VERCEL === "1"
+        ? "/tmp/senu-lms-private-uploads"
+        : path.resolve(/*turbopackIgnore: true*/ process.cwd(), env.LOCAL_STORAGE_DIR);
     const fullPath = path.resolve(/*turbopackIgnore: true*/ baseDir, storageKey);
     if (!fullPath.startsWith(baseDir)) {
       throw new Error("Invalid storage path.");
