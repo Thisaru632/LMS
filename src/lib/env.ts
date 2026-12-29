@@ -35,6 +35,7 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === "true"),
+  INTERNAL_CRON_SECRET: z.string().min(16).optional(),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

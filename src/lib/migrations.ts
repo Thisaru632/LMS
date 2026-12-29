@@ -130,8 +130,35 @@ export const PHASE_02_INDEXES: MigrationIndexSpec[] = [
   },
 ];
 
+export const PHASE_03_INDEXES: MigrationIndexSpec[] = [
+  {
+    collection: "trainingEvents",
+    key: { startAt: 1, endAt: 1 },
+    options: { name: "idx_trainingEvents_window" },
+  },
+  {
+    collection: "notifications",
+    key: { userId: 1, readAt: 1, createdAt: -1 },
+    options: { name: "idx_notifications_user_unread" },
+  },
+  {
+    collection: "notificationOutbox",
+    key: { idempotencyKey: 1 },
+    options: { unique: true, name: "uniq_outbox_idempotency" },
+  },
+  {
+    collection: "notificationOutbox",
+    key: { status: 1, nextRetryAt: 1 },
+    options: { name: "idx_outbox_retry" },
+  },
+];
+
 export async function applyPhase01Indexes(db: Db, dryRun = false): Promise<string[]> {
-  return applyIndexSpecs(db, [...PHASE_01_INDEXES, ...PHASE_02_INDEXES], dryRun);
+  return applyIndexSpecs(
+    db,
+    [...PHASE_01_INDEXES, ...PHASE_02_INDEXES, ...PHASE_03_INDEXES],
+    dryRun
+  );
 }
 
 async function applyIndexSpecs(

@@ -4,6 +4,7 @@ import { getCurrentActor, isDevPreviewNoDb } from "@/modules/identity/http";
 import { listRegistrations } from "@/modules/identity/service";
 import { hasPermission } from "@/modules/rbac/guard";
 import { AppShell } from "@/components/app-shell";
+import { RegistrationRowActions } from "@/components/registration-actions";
 
 const PREVIEW_REGISTRATIONS = [
   {
@@ -39,10 +40,11 @@ export default async function AdminRegistrationsPage({
   }
 
   const env = getEnv();
-  const items =
-    isDevPreviewNoDb() && !env.MONGODB_URI
-      ? PREVIEW_REGISTRATIONS
-      : (await listRegistrations(actor)).items;
+  const preview = isDevPreviewNoDb() && !env.MONGODB_URI;
+  const items = preview
+    ? PREVIEW_REGISTRATIONS
+    : (await listRegistrations(actor)).items;
+  const canApprove = hasPermission(actor, "registrations:approve") && !preview;
 
   return (
     <AppShell locale={locale} actor={actor}>
@@ -69,7 +71,8 @@ export default async function AdminRegistrationsPage({
                 <th className="py-2 pr-4">NIC (Masked)</th>
                 <th className="py-2 pr-4">Email</th>
                 <th className="py-2 pr-4">Requested Type</th>
-                <th className="py-2">Status</th>
+                <th className="py-2 pr-4">Status</th>
+                {canApprove && <th className="py-2">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -79,16 +82,29 @@ export default async function AdminRegistrationsPage({
                   <td className="py-3 pr-4 font-mono text-xs">{r.nicMasked}</td>
                   <td className="py-3 pr-4">{r.email}</td>
                   <td className="py-3 pr-4 text-xs">{r.requestedUserType}</td>
-                  <td className="py-3">
+                  <td className="py-3 pr-4">
                     <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                       {r.status}
                     </span>
                   </td>
+                  {canApprove && (
+                    <td className="py-3">
+                      {r.status === "PENDING" ? (
+                        <RegistrationRowActions
+                          registrationId={r.id}
+                          fullName={r.fullName}
+                          requestedUserType={r.requestedUserType}
+                        />
+                      ) : (
+                        <span className="text-xs text-[var(--text-muted)]">Reviewed</span>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
               {items.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-[var(--text-muted)]">
+                  <td colSpan={canApprove ? 6 : 5} className="py-8 text-center text-[var(--text-muted)]">
                     No pending registrations.
                   </td>
                 </tr>
