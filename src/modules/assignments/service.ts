@@ -171,7 +171,8 @@ export async function evaluateAutoAssignmentsForUser(userId: string) {
     if (existing) continue; // Idempotent: do not duplicate or reset progress
 
     const now = new Date();
-    const dueAt = new Date(now.getTime() + rule.dueDays * 24 * 3600 * 1000);
+    const days = rule.dueDays ?? course.completionDays ?? 14;
+    const dueAt = new Date(now.getTime() + days * 24 * 3600 * 1000);
     const enrollment: EnrollmentDoc = {
       userId,
       courseId: rule.courseId,
@@ -242,9 +243,10 @@ export async function manualAssignCourse(
   }
 
   const now = new Date();
+  const defaultDays = course.completionDays ?? 14;
   const dueAt = input.dueAt
     ? new Date(input.dueAt)
-    : new Date(now.getTime() + 30 * 24 * 3600 * 1000);
+    : new Date(now.getTime() + defaultDays * 24 * 3600 * 1000);
 
   const doc: EnrollmentDoc = {
     userId: input.userId,

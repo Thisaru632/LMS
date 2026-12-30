@@ -803,6 +803,104 @@ export async function updateUsername(
   return { userId: targetUserId, username: updated.username };
 }
 
+export async function adminResetUserPassword(
+  actor: AuthActor,
+  targetUserId: string,
+  newPassword: string,
+  reason = "Admin password reset"
+) {
+  if (actor.role !== "SUPER_ADMIN") {
+    throw new AuthError("Only Super Admin can directly change user passwords.", 403, "FORBIDDEN");
+  }
+  if (!ObjectId.isValid(targetUserId)) {
+    throw new AuthError("Invalid user ID.", 400, "INVALID_ID");
+  }
+  const trimmed = newPassword.trim();
+  if (trimmed.length < 4 || trimmed.length > 128) {
+    throw new AuthError("Password must be between 4 and 128 characters.", 400, "WEAK_PASSWORD");
+  }
+
+  const [usersCol, sessionsCol] = await Promise.all([
+    getCollection<UserDoc>("users"),
+    getCollection<SessionDoc>("sessions"),
+  ]);
+
+  const target = await usersCol.findOne({ _id: new ObjectId(targetUserId) });
+  if (!target) throw new AuthError("User not found.", 404, "NOT_FOUND");
+
+  const passwordHash = await hashPassword(trimmed);
+  const now = new Date();
+  const nextStatus =
+    target.status === "APPROVED_PENDING_SETUP" ? "ACTIVE" : target.status;
+
+  await usersCol.updateOne(
+    { _id: target._id },
+    {
+      $set: {
+        passwordHash,
+        status: nextStatus,
+        updatedAt: now,
+      },
+      $inc: { sessionVersion: 1 },
+    }
+  );
+
+  // Revoke existing sessions for the target user (unless changing own password)
+  if (actor.userId !== targetUserId) {
+    await sessionsCol.deleteMany({ userId: targetUserId });
+  }
+
+  await writeAuditLog({
+    actorId: actor.userId,
+    actorRole: actor.role,
+    action: "user.password_admin_changed",
+    resourceType: "user",
+    resourceId: targetUserId,
+    reason,
+  });
+
+  return { userId: targetUserId, status: nextStatus };
+}
+
+export async function deleteUserAccount(
+  actor: AuthActor,
+  targetUserId: string,
+  reason = "Deleted by Super Admin"
+) {
+  if (actor.role !== "SUPER_ADMIN") {
+    throw new AuthError("Only Super Admin can delete user accounts.", 403, "FORBIDDEN");
+  }
+  if (!ObjectId.isValid(targetUserId)) {
+    throw new AuthError("Invalid user ID.", 400, "INVALID_ID");
+  }
+  if (actor.userId === targetUserId) {
+    throw new AuthError("You cannot delete your own account.", 400, "SELF_ACTION");
+  }
+
+  const [usersCol, sessionsCol] = await Promise.all([
+    getCollection<UserDoc>("users"),
+    getCollection<SessionDoc>("sessions"),
+  ]);
+
+  const target = await usersCol.findOne({ _id: new ObjectId(targetUserId) });
+  if (!target) throw new AuthError("User not found.", 404, "NOT_FOUND");
+
+  await sessionsCol.deleteMany({ userId: targetUserId });
+  await usersCol.deleteOne({ _id: target._id });
+
+  await writeAuditLog({
+    actorId: actor.userId,
+    actorRole: actor.role,
+    action: "user.deleted",
+    resourceType: "user",
+    resourceId: targetUserId,
+    reason,
+    metadata: { lmsId: target.lmsId, role: target.role },
+  });
+
+  return { deleted: true, userId: targetUserId };
+}
+
 export async function listUsersMasked(
   actor: AuthActor,
   options: { status?: UserStatus; role?: RoleCode; page?: number; limit?: number } = {}
@@ -859,6 +957,7 @@ export async function listUsersMasked(
       mobile: u.profile.mobile,
       role: u.role,
       status: u.status,
+      hasPassword: Boolean(u.passwordHash),
       placement: u.placement,
       createdAt: u.createdAt,
     })),

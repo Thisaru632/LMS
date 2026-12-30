@@ -3,12 +3,16 @@ import { getTranslations } from "next-intl/server";
 import { getEnv } from "@/lib/env";
 import { getCurrentActor, isDevPreviewNoDb } from "@/modules/identity/http";
 import { listCourses } from "@/modules/content/service";
+import { listOrgEntities } from "@/modules/organization/service";
 import { hasPermission } from "@/modules/rbac/guard";
 import { AppShell } from "@/components/app-shell";
-import {
-  AddCourseButton,
-  CourseLifecycleButtons,
-} from "@/components/course-manager";
+import { type LevelOption } from "@/components/course-manager";
+import { CoursesTabbedView } from "@/components/courses-tabbed-view";
+
+const DEFAULT_LEVEL_OPTIONS: LevelOption[] = [
+  { code: "LEVEL_1", name: { en: "Level 1", si: "මට්ටම 1" } },
+  { code: "LEVEL_2", name: { en: "Level 2", si: "මට්ටම 2" } },
+];
 
 const DEV_PREVIEW_COURSES = [
   {
@@ -63,68 +67,29 @@ export default async function CoursesPage({
   const locKey = locale as "en" | "si" | "ta";
 
   const canManage = hasPermission(actor, "courses:manage");
+  let levelOptions: LevelOption[] = DEFAULT_LEVEL_OPTIONS;
+  if (!preview && hasPermission(actor, "org:read")) {
+    const dbLevels = await listOrgEntities(actor, "employeeLevels");
+    const activeLevels = dbLevels
+      .filter((l) => l.active)
+      .map((l) => ({ code: l.code, name: l.name }));
+    if (activeLevels.length > 0) {
+      levelOptions = activeLevels;
+    }
+  }
 
   return (
     <AppShell locale={locale} actor={actor}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-[var(--brand-primary)]">
-          {t("dashboard.coursesTitle")}
-        </h1>
-        {canManage && <AddCourseButton />}
-      </div>
-
-      {items.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-[var(--border-subtle)] bg-white p-10 text-center text-sm text-[var(--text-muted)]">
-          {t("dashboard.emptyState")}
-        </div>
-      ) : (
-        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {items.map((course) => {
-            const localizedTitle = course.title[locKey] ?? course.title.en;
-            const localizedDesc = course.description[locKey] ?? course.description.en;
-            const missingTranslation = !course.title[locKey];
-
-            return (
-              <article
-                key={course.id}
-                className="flex flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-white p-5 shadow-xs"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-mono font-semibold text-[var(--brand-primary)]">
-                      {course.code}
-                    </span>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
-                      {course.status}
-                    </span>
-                  </div>
-                  <h2 className="mt-2 text-base font-bold text-[var(--text-primary)]">
-                    {localizedTitle}
-                  </h2>
-                  <p className="mt-1 text-sm text-[var(--text-muted)]">
-                    {localizedDesc}
-                  </p>
-                  {missingTranslation && (
-                    <p className="mt-2 rounded-md bg-amber-50 px-2.5 py-1 text-xs text-amber-800">
-                      Translation pending company approval — showing English.
-                    </p>
-                  )}
-                </div>
-                <div className="mt-4 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-muted)] flex items-center justify-between">
-                  <span>Video ≥ {course.gatesConfig.minVideoCoveragePct}%</span>
-                  <span>MCQ ≥ {course.gatesConfig.mcqPassMarkPct}%</span>
-                </div>
-                {canManage && !preview && (
-                  <CourseLifecycleButtons
-                    courseId={course.id}
-                    status={course.status}
-                  />
-                )}
-              </article>
-            );
-          })}
-        </div>
-      )}
+      <CoursesTabbedView
+        pageTitle={t("dashboard.coursesTitle")}
+        courses={items}
+        locale={locKey}
+        canManage={canManage}
+        isSuperAdmin={actor.role === "SUPER_ADMIN"}
+        preview={preview}
+        levels={levelOptions}
+        emptyLabel={t("dashboard.emptyState")}
+      />
     </AppShell>
   );
 }
