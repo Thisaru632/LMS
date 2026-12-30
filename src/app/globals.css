@@ -13,11 +13,21 @@
   --border-subtle: #dbe4ec;
 }
 
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 13.5px;
+  }
+}
+
 body {
   background-color: var(--surface-bg);
   color: var(--text-primary);
-  font-family: var(--font-noto-sans), var(--font-noto-sinhala), var(--font-noto-tamil), system-ui, sans-serif;
-  line-height: 1.65;
+  font-family: "Noto Sans", "Noto Sans Sinhala", "Noto Sans Tamil", system-ui, -apple-system, sans-serif;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 

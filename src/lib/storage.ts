@@ -49,6 +49,29 @@ export function detectFileSignature(buf: Buffer): { mime: string; ext: string } 
   ) {
     return { mime: "image/webp", ext: "webp" };
   }
+  // WAV: RIFF....WAVE
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WAVE"
+  ) {
+    return { mime: "audio/wav", ext: "wav" };
+  }
+  // MP3: ID3 tag or MPEG frame sync
+  if (
+    buf.subarray(0, 3).toString("ascii") === "ID3" ||
+    (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0)
+  ) {
+    return { mime: "audio/mpeg", ext: "mp3" };
+  }
+  // M4A / MP4 audio: ....ftyp
+  if (buf.length >= 8 && buf.subarray(4, 8).toString("ascii") === "ftyp") {
+    return { mime: "audio/mp4", ext: "m4a" };
+  }
+  // OGG: OggS
+  if (buf.subarray(0, 4).toString("ascii") === "OggS") {
+    return { mime: "audio/ogg", ext: "ogg" };
+  }
   // PDF: %PDF
   if (buf.subarray(0, 4).toString("ascii") === "%PDF") {
     return { mime: "application/pdf", ext: "pdf" };
@@ -72,6 +95,10 @@ const ALLOWED_MIMES: Record<FileCategory, Set<string>> = {
     "image/jpeg",
     "image/png",
     "image/webp",
+    "audio/mpeg",
+    "audio/wav",
+    "audio/mp4",
+    "audio/ogg",
   ]),
   practical_evidence: new Set([
     "application/pdf",

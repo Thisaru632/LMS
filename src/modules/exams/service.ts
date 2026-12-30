@@ -30,12 +30,17 @@ export const questionItemSchema = z.object({
 
 export const createQuestionBankSchema = z
   .object({
-    courseId: z.string().trim().min(1),
+    courseId: z.string().trim().min(1).optional(),
+    levelCode: z.string().trim().min(1).max(40).optional(),
     questionCountPerAttempt: z.number().int().min(1).max(100),
     isTestPlaceholder: z.boolean().default(false),
     questions: z.array(questionItemSchema).min(1),
   })
   .strict()
+  .refine((v) => Boolean(v.courseId || v.levelCode), {
+    message: "Either levelCode or courseId is required.",
+    path: ["levelCode"],
+  })
   .refine((v) => v.questions.length >= v.questionCountPerAttempt, {
     message: "Bank must have at least questionCountPerAttempt questions.",
     path: ["questionCountPerAttempt"],
@@ -50,7 +55,8 @@ export const grantExtraAttemptSchema = z
 
 export interface QuestionBankDoc {
   _id?: ObjectId;
-  courseId: string;
+  courseId?: string;
+  levelCode?: string;
   versionNumber: number;
   active: boolean;
   questionCountPerAttempt: number;
@@ -113,7 +119,7 @@ export async function createQuestionBank(
   input: z.infer<typeof createQuestionBankSchema>
 ) {
   assertPermission(actor, "courses:manage");
-  if (!ObjectId.isValid(input.courseId)) {
+  if (input.courseId && !ObjectId.isValid(input.courseId)) {
     throw new AuthError("Invalid course ID.", 400, "INVALID_ID");
   }
 
@@ -128,8 +134,12 @@ export async function createQuestionBank(
   }
 
   const bankCol = await getCollection<QuestionBankDoc>("questionBanks");
+  const scopeFilter = input.courseId
+    ? { courseId: input.courseId }
+    : { levelCode: input.levelCode };
+
   const latest = await bankCol
-    .find({ courseId: input.courseId })
+    .find(scopeFilter)
     .sort({ versionNumber: -1 })
     .limit(1)
     .toArray();
@@ -137,12 +147,13 @@ export async function createQuestionBank(
 
   // Deactivate prior active bank versions while keeping them immutable for historical attempts
   await bankCol.updateMany(
-    { courseId: input.courseId, active: true },
+    { ...scopeFilter, active: true },
     { $set: { active: false } }
   );
 
   const doc: QuestionBankDoc = {
-    courseId: input.courseId,
+    ...(input.courseId ? { courseId: input.courseId } : {}),
+    ...(input.levelCode ? { levelCode: input.levelCode } : {}),
     versionNumber: nextVersion,
     active: true,
     questionCountPerAttempt: input.questionCountPerAttempt,
@@ -161,10 +172,113 @@ export async function createQuestionBank(
     action: "exam.question_bank_created",
     resourceType: "questionBank",
     resourceId: id,
-    metadata: { courseId: input.courseId, versionNumber: nextVersion },
+    metadata: {
+      courseId: input.courseId,
+      levelCode: input.levelCode,
+      versionNumber: nextVersion,
+    },
   });
 
   return { id, versionNumber: nextVersion };
+}
+
+export async function listQuestionBanksSummary(actor: AuthActor) {
+  assertPermission(actor, "courses:manage");
+  const bankCol = await getCollection<QuestionBankDoc>("questionBanks");
+  const docs = await bankCol
+    .find({ active: true })
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .toArray();
+
+  return docs.map((b) => ({
+    id: b._id!.toHexString(),
+    courseId: b.courseId,
+    levelCode: b.levelCode,
+    versionNumber: b.versionNumber,
+    questionCountPerAttempt: b.questionCountPerAttempt,
+    totalQuestions: b.questions.length,
+    questions: b.questions,
+    createdAt: b.createdAt.toISOString(),
+  }));
+}
+
+export const updateQuestionBankSchema = z
+  .object({
+    levelCode: z.string().trim().min(1).max(40).optional(),
+    questionCountPerAttempt: z.number().int().min(1).max(100).optional(),
+    questions: z.array(questionItemSchema).min(1).optional(),
+  })
+  .strict();
+
+export async function updateQuestionBank(
+  actor: AuthActor,
+  bankId: string,
+  input: z.infer<typeof updateQuestionBankSchema>
+) {
+  assertPermission(actor, "courses:manage");
+  if (!ObjectId.isValid(bankId)) {
+    throw new AuthError("Invalid question bank ID.", 400, "INVALID_ID");
+  }
+  const bankCol = await getCollection<QuestionBankDoc>("questionBanks");
+  const existing = await bankCol.findOne({ _id: new ObjectId(bankId) });
+  if (!existing) throw new AuthError("Question bank not found.", 404, "NOT_FOUND");
+
+  const nextQuestions = input.questions ?? existing.questions;
+  for (const q of nextQuestions) {
+    if (!q.options.some((o) => o.id === q.correctOptionId)) {
+      throw new AuthError(
+        `Question '${q.id}' correctOptionId does not match any option.`,
+        400,
+        "INVALID_QUESTION"
+      );
+    }
+  }
+  const nextCount = Math.min(
+    input.questionCountPerAttempt ?? existing.questionCountPerAttempt,
+    nextQuestions.length
+  );
+
+  await bankCol.updateOne(
+    { _id: existing._id },
+    {
+      $set: {
+        ...(input.levelCode ? { levelCode: input.levelCode } : {}),
+        questionCountPerAttempt: nextCount,
+        questions: nextQuestions,
+      },
+    }
+  );
+
+  await writeAuditLog({
+    actorId: actor.userId,
+    actorRole: actor.role,
+    action: "exam.question_bank_updated",
+    resourceType: "questionBank",
+    resourceId: bankId,
+  });
+
+  return { id: bankId, updated: true as const };
+}
+
+export async function deleteQuestionBank(actor: AuthActor, bankId: string) {
+  assertPermission(actor, "courses:manage");
+  if (!ObjectId.isValid(bankId)) {
+    throw new AuthError("Invalid question bank ID.", 400, "INVALID_ID");
+  }
+  const bankCol = await getCollection<QuestionBankDoc>("questionBanks");
+  const res = await bankCol.deleteOne({ _id: new ObjectId(bankId) });
+  if (res.deletedCount === 0) {
+    throw new AuthError("Question bank not found.", 404, "NOT_FOUND");
+  }
+  await writeAuditLog({
+    actorId: actor.userId,
+    actorRole: actor.role,
+    action: "exam.question_bank_deleted",
+    resourceType: "questionBank",
+    resourceId: bankId,
+  });
+  return { id: bankId, deleted: true as const };
 }
 
 export async function startExamAttempt(actor: AuthActor, enrollmentId: string) {

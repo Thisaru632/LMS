@@ -14,7 +14,7 @@ export const localizedStringSchema = z.object({
 export const lessonShellSchema = z.object({
   id: z.string().trim().min(1),
   order: z.number().int().min(0),
-  type: z.enum(["youtube", "pdf", "doc", "image", "text"]),
+  type: z.enum(["youtube", "pdf", "doc", "image", "audio", "text"]),
   title: localizedStringSchema,
   requiredForCompletion: z.boolean().default(true),
   youtubeVideoId: z.string().trim().max(32).optional(),
@@ -39,6 +39,8 @@ export const createCourseSchema = z
     title: localizedStringSchema,
     description: localizedStringSchema,
     targetAudience: z.enum(["CALL_CENTER", "PARTNER_PROGRAMME", "ALL"]).default("ALL"),
+    targetLevelCode: z.string().trim().min(1).max(40).optional(),
+    completionDays: z.number().int().min(1).max(365).optional(),
     prerequisites: z.array(z.string()).default([]),
     approvedLocales: z.array(z.enum(["en", "si", "ta"])).default(["en"]),
     isTestPlaceholder: z.boolean().default(false),
@@ -73,6 +75,8 @@ export interface CourseDoc {
   title: { en: string; si?: string; ta?: string };
   description: { en: string; si?: string; ta?: string };
   targetAudience: "CALL_CENTER" | "PARTNER_PROGRAMME" | "ALL";
+  targetLevelCode?: string;
+  completionDays?: number;
   prerequisites: string[];
   approvedLocales?: ("en" | "si" | "ta")[];
   isTestPlaceholder: boolean;
@@ -138,6 +142,8 @@ export async function listCourses(
       title: c.title,
       description: c.description,
       targetAudience: c.targetAudience,
+      targetLevelCode: c.targetLevelCode ?? "ALL",
+      completionDays: c.completionDays ?? 14,
       status: c.status,
       latestVersionNumber: c.latestVersionNumber,
       isTestPlaceholder: c.isTestPlaceholder,
@@ -213,6 +219,8 @@ export async function createCourse(
   const now = new Date();
   const doc: CourseDoc = {
     ...input,
+    targetLevelCode: input.targetLevelCode ?? "ALL",
+    completionDays: input.completionDays ?? 14,
     status: "DRAFT",
     latestVersionNumber: 0,
     createdBy: actor.userId,
@@ -360,4 +368,56 @@ export async function archiveCourse(actor: AuthActor, courseId: string) {
   });
 
   return { courseId, status: "ARCHIVED" as const };
+}
+
+export async function deleteCourse(actor: AuthActor, courseId: string) {
+  if (actor.role !== "SUPER_ADMIN") {
+    throw new AuthError(
+      "Forbidden: only Super Admin can permanently delete courses.",
+      403,
+      "FORBIDDEN"
+    );
+  }
+  if (!ObjectId.isValid(courseId)) {
+    throw new AuthError("Invalid course ID.", 400, "INVALID_ID");
+  }
+
+  const [coursesCol, versionsCol, enrollmentsCol, certsCol] = await Promise.all([
+    getCollection<CourseDoc>("courses"),
+    getCollection<CourseVersionDoc>("courseVersions"),
+    getCollection("enrollments"),
+    getCollection("certificates"),
+  ]);
+
+  const existing = await coursesCol.findOne({ _id: new ObjectId(courseId) });
+  if (!existing) throw new AuthError("Course not found.", 404, "NOT_FOUND");
+
+  const [enrollmentCount, certCount] = await Promise.all([
+    enrollmentsCol.countDocuments({ courseId }),
+    certsCol.countDocuments({ courseId }),
+  ]);
+
+  if (enrollmentCount > 0 || certCount > 0) {
+    throw new AuthError(
+      "Cannot permanently delete a course that has existing learner enrollments or certificates. Use Archive instead to preserve training history.",
+      409,
+      "COURSE_HAS_HISTORY"
+    );
+  }
+
+  await Promise.all([
+    coursesCol.deleteOne({ _id: existing._id }),
+    versionsCol.deleteMany({ courseId }),
+  ]);
+
+  await writeAuditLog({
+    actorId: actor.userId,
+    actorRole: actor.role,
+    action: "course.deleted",
+    resourceType: "course",
+    resourceId: courseId,
+    metadata: { code: existing.code, titleEn: existing.title.en },
+  });
+
+  return { courseId, deleted: true as const };
 }
