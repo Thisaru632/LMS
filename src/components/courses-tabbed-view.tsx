@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, Headphones, PlayCircle, Video, X } from "lucide-react";
+import { FileText, Filter, Headphones, PlayCircle, Video, X } from "lucide-react";
 import {
   AddCourseButton,
   CourseLifecycleButtons,
@@ -29,24 +29,30 @@ export function CoursesTabbedView({
   emptyLabel: string;
 }) {
   const [activeTab, setActiveTab] = useState<"videos" | "documents" | "call_records">("videos");
+  const [selectedLevel, setSelectedLevel] = useState<string>("ALL");
   const [playingVideo, setPlayingVideo] = useState<{
     ytId: string;
     title: string;
     code: string;
   } | null>(null);
 
-  const videoCourses = courses.filter((c) => {
+  const levelFilteredCourses =
+    selectedLevel === "ALL"
+      ? courses
+      : courses.filter((c) => c.targetLevelCode === selectedLevel);
+
+  const videoCourses = levelFilteredCourses.filter((c) => {
     const lessons = c.modules?.flatMap((m) => m.lessons) ?? [];
     if (lessons.length === 0) return true; // Keep empty draft shells visible in Videos tab
     return lessons.some((l) => l.type === "youtube");
   });
 
-  const documentCourses = courses.filter((c) => {
+  const documentCourses = levelFilteredCourses.filter((c) => {
     const lessons = c.modules?.flatMap((m) => m.lessons) ?? [];
     return lessons.some((l) => l.type === "pdf" || l.type === "doc" || l.type === "image");
   });
 
-  const callRecordCourses = courses.filter((c) => {
+  const callRecordCourses = levelFilteredCourses.filter((c) => {
     const lessons = c.modules?.flatMap((m) => m.lessons) ?? [];
     return lessons.some((l) => l.type === "audio");
   });
@@ -70,6 +76,7 @@ export function CoursesTabbedView({
       </div>
 
       <div className="mt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
       {/* Videos / Documents / Call Records Tab Switcher */}
       <div
         role="tablist"
@@ -147,6 +154,48 @@ export function CoursesTabbedView({
             {callRecordCourses.length}
           </span>
         </button>
+      </div>
+
+      {/* Level-wise Filter */}
+      <div
+        role="group"
+        aria-label="Filter courses by level"
+        className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-white p-1 shadow-xs"
+      >
+        <span className="inline-flex items-center gap-1 px-2 text-xs font-semibold text-[var(--text-muted)]">
+          <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+          Level:
+        </span>
+        <button
+          type="button"
+          onClick={() => setSelectedLevel("ALL")}
+          className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            selectedLevel === "ALL"
+              ? "bg-[var(--brand-accent)] text-white shadow-xs"
+              : "text-[var(--text-muted)] hover:bg-slate-100 hover:text-[var(--text-primary)]"
+          }`}
+        >
+          All Levels
+        </button>
+        {levels.map((lvl) => {
+          const active = selectedLevel === lvl.code;
+          const label = lvl.name[locale] ?? lvl.name.en;
+          return (
+            <button
+              key={lvl.code}
+              type="button"
+              onClick={() => setSelectedLevel(lvl.code)}
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                active
+                  ? "bg-[var(--brand-accent)] text-white shadow-xs"
+                  : "text-[var(--text-muted)] hover:bg-slate-100 hover:text-[var(--text-primary)]"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
       </div>
 
       {visibleCourses.length === 0 ? (

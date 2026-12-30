@@ -5,7 +5,13 @@ const eslintConfig = [
   ...nextCoreWebVitals,
   ...nextTypescript,
   {
-    ignores: [".next/**", "node_modules/**", "private-uploads/**", "coverage/**"],
+    ignores: [
+      ".next/**",
+      "node_modules/**",
+      "private-uploads/**",
+      "coverage/**",
+      "public/pdf.worker.min.mjs",
+    ],
   },
 ];
 
