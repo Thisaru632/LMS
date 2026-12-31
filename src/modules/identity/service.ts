@@ -348,9 +348,30 @@ export async function approveRegistration(
 
   await sendEmail({
     to: reg.email,
-    subject: "SENU Training Academy — Complete Your Account Setup",
+    subject: "SENU Learning Academy — Complete Your Account Setup",
     template: "password_setup",
-    text: `Hello ${reg.fullName},\n\nYour SENU Training Academy registration has been approved.\nLMS ID: ${lmsId}\nUsername: ${username}\n\nSet your password using this single-use link (expires in 48 hours):\n${setupUrl}\n`,
+    text: `Hello ${reg.fullName},\n\nYour SENU Learning Academy registration has been approved.\nLMS ID: ${lmsId}\nUsername: ${username}\n\nSet your password using this single-use link (expires in 48 hours):\n${setupUrl}\n`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #0f172a; border: 1px solid #dbe4ec; border-radius: 12px; overflow: hidden;">
+        <div style="background: #0b4f6c; color: #ffffff; padding: 20px 24px;">
+          <h1 style="margin: 0; font-size: 18px;">SENU Learning Academy</h1>
+          <p style="margin: 4px 0 0; font-size: 12px; opacity: 0.9;">Senu Cabs &amp; Tours</p>
+        </div>
+        <div style="padding: 24px;">
+          <p style="margin-top: 0;">Hello <strong>${reg.fullName}</strong>,</p>
+          <p>Your registration for <strong>SENU Learning Academy</strong> has been approved.</p>
+          <div style="background: #f4f7f9; border: 1px solid #dbe4ec; border-radius: 8px; padding: 12px 16px; margin: 16px 0; font-size: 14px;">
+            <div><strong>LMS ID:</strong> ${lmsId}</div>
+            <div style="margin-top: 4px;"><strong>Username:</strong> ${username}</div>
+          </div>
+          <p>Click the button below to create your password and activate your account (this single-use link expires in 48 hours):</p>
+          <p style="margin: 22px 0;">
+            <a href="${setupUrl}" style="display: inline-block; background: #0f9d76; color: #ffffff; text-decoration: none; font-weight: 600; padding: 11px 22px; border-radius: 8px;">Set My Password</a>
+          </p>
+          <p style="font-size: 12px; color: #475569; word-break: break-all;">If the button does not work, copy and paste this link into your browser:<br />${setupUrl}</p>
+        </div>
+      </div>
+    `,
   });
 
   await writeAuditLog({
@@ -408,7 +429,7 @@ export async function rejectRegistration(
 
   await sendEmail({
     to: reg.email,
-    subject: "SENU Training Academy — Registration Update",
+    subject: "SENU Learning Academy — Registration Update",
     template: "registration_rejected",
     text: `Hello ${reg.fullName},\n\nYour registration request could not be approved at this time.\nReason: ${reason}\n`,
   });
@@ -530,6 +551,7 @@ export async function loginWithCredentials(
     username: user.username,
     email: user.email,
     fullName: user.profile.fullName,
+    profilePhotoFileId: user.profile.profilePhotoFileId,
     role: user.role,
     permissions: user.permissions,
     orgScope: user.orgScope,
@@ -581,6 +603,7 @@ export async function validateSession(rawSessionToken: string): Promise<AuthActo
     username: user.username,
     email: user.email,
     fullName: user.profile.fullName,
+    profilePhotoFileId: user.profile.profilePhotoFileId,
     role: user.role,
     permissions: user.permissions,
     orgScope: user.orgScope,
@@ -625,7 +648,7 @@ export async function requestPasswordReset(identifier: string) {
   const resetUrl = `${env.APP_BASE_URL}/en/auth/reset-password?token=${encodeURIComponent(rawToken)}`;
   await sendEmail({
     to: user.email,
-    subject: "SENU Training Academy — Password Reset Request",
+    subject: "SENU Learning Academy — Password Reset Request",
     template: "password_reset",
     text: `Hello ${user.profile.fullName},\n\nUse this single-use link to reset your password (expires in 1 hour):\n${resetUrl}\n`,
   });
@@ -945,22 +968,37 @@ export async function listUsersMasked(
     usersCol.countDocuments(filter),
   ]);
 
+  const canReadFullPii =
+    actor.role === "SUPER_ADMIN" || actor.permissions.includes("pii:read");
+
   return {
-    items: docs.map((u) => ({
-      id: u._id!.toHexString(),
-      lmsId: u.lmsId,
-      username: u.username,
-      email: u.email,
-      externalId: u.externalId,
-      fullName: u.profile.fullName,
-      nicMasked: u.profile.nicMasked,
-      mobile: u.profile.mobile,
-      role: u.role,
-      status: u.status,
-      hasPassword: Boolean(u.passwordHash),
-      placement: u.placement,
-      createdAt: u.createdAt,
-    })),
+    items: docs.map((u) => {
+      let nicFull: string | undefined;
+      if (canReadFullPii && u.profile.nicEncrypted) {
+        try {
+          nicFull = decryptPii(u.profile.nicEncrypted);
+        } catch {
+          nicFull = u.profile.nicMasked;
+        }
+      }
+      return {
+        id: u._id!.toHexString(),
+        lmsId: u.lmsId,
+        username: u.username,
+        email: u.email,
+        externalId: u.externalId,
+        fullName: u.profile.fullName,
+        nicMasked: u.profile.nicMasked,
+        nic: nicFull,
+        profilePhotoFileId: u.profile.profilePhotoFileId,
+        mobile: u.profile.mobile,
+        role: u.role,
+        status: u.status,
+        hasPassword: Boolean(u.passwordHash),
+        placement: u.placement,
+        createdAt: u.createdAt,
+      };
+    }),
     total,
     page,
     limit,

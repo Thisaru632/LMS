@@ -205,7 +205,7 @@ export async function processNotificationsAndReminders(now = new Date()) {
       ? await usersCol.findOne({ _id: new ObjectId(ev.recipientUserId) })
       : null;
 
-    const subject = `SENU Training Academy: ${ev.type.replace(".", " ")}`;
+    const subject = `SENU Learning Academy: ${ev.type.replace(".", " ")}`;
     const body = `Event ${ev.type} recorded for resource ${ev.resourceId}.`;
 
     await enqueueOutboxIdempotent({

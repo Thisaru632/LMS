@@ -1,6 +1,6 @@
 {
   "brand": {
-    "name": "SENU පුහුණු ඇකඩමිය",
+    "name": "SENU ඉගෙනුම් ඇකඩමිය",
     "company": "Senu Cabs & Tours",
     "tagline": "ස්වාධීන ඉගෙනුම් සහ සහතිකපත් ද්වාරය",
     "previewBadge": "අදියර 01 — පෙරදසුන"
@@ -17,7 +17,7 @@
     "logout": "පිටවන්න"
   },
   "auth": {
-    "loginTitle": "SENU පුහුණු ඇකඩමියට පිවිසෙන්න",
+    "loginTitle": "SENU ඉගෙනුම් ඇකඩමියට පිවිසෙන්න",
     "loginSubtitle": "ඔබගේ විද්‍යුත් තැපෑල හෝ LMS පරිශීලක නාමය සහ මුරපදය භාවිතා කරන්න.",
     "identifierLabel": "විද්‍යුත් තැපෑල හෝ පරිශීලක නාමය",
     "passwordLabel": "මුරපදය",

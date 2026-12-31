@@ -272,21 +272,19 @@ export function TrainingCalendarView({
                 onClick={() =>
                   setSelectedDateKey(isSelected ? null : cell.dateKey)
                 }
-                className={`flex min-h-[84px] flex-col items-stretch rounded-lg border p-1.5 text-left transition-colors cursor-pointer ${
-                  isSelected
-                    ? "border-[var(--brand-primary)] bg-[var(--brand-accent-soft)]/50 ring-1 ring-[var(--brand-primary)]"
-                    : isToday
-                      ? "border-[var(--brand-accent)] bg-emerald-50/40"
-                      : "border-[var(--border-subtle)] bg-white hover:bg-slate-50"
-                }`}
+                className={`flex min-h-[84px] flex-col items-stretch rounded-lg border p-1.5 text-left transition-colors cursor-pointer ${isSelected
+                  ? "border-[var(--brand-primary)] bg-[var(--brand-accent-soft)]/50 ring-1 ring-[var(--brand-primary)]"
+                  : isToday
+                    ? "border-[var(--brand-accent)] bg-emerald-50/40"
+                    : "border-[var(--border-subtle)] bg-white hover:bg-slate-50"
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <span
-                    className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-                      isToday
-                        ? "bg-[var(--brand-primary)] text-white"
-                        : "text-[var(--text-primary)]"
-                    }`}
+                    className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${isToday
+                      ? "bg-[var(--brand-primary)] text-white"
+                      : "text-[var(--text-primary)]"
+                      }`}
                   >
                     {cell.day}
                   </span>
@@ -401,7 +399,7 @@ export function TrainingCalendarView({
                       title: `[SENU Exam - ${ex.levelCode}] ${ex.title}`,
                       startIso: ex.startAt,
                       endIso: ex.endAt,
-                      details: `SENU Training Academy Scheduled Exam (${ex.levelCode})`,
+                      details: `SENU Learning Academy Scheduled Exam (${ex.levelCode})`,
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -465,7 +463,7 @@ export function TrainingCalendarView({
                         endIso: ev.endAt,
                         details: ev.meetingUrl
                           ? `Join link: ${ev.meetingUrl}`
-                          : "SENU Training Academy Live Session",
+                          : "SENU Learning Academy Live Session",
                         location: ev.meetingUrl,
                       })}
                       target="_blank"

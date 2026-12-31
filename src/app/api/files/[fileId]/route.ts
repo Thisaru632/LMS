@@ -50,11 +50,12 @@ export async function GET(
     }
 
     const buf = await readPrivateFile(asset.storageKey);
+    const isImage = asset.mimeType.startsWith("image/");
     return new NextResponse(new Uint8Array(buf), {
       status: 200,
       headers: {
         "Content-Type": asset.mimeType,
-        "Content-Disposition": "attachment",
+        "Content-Disposition": isImage ? "inline" : "attachment",
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store",
       },

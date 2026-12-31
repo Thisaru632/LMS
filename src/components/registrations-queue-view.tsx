@@ -10,6 +10,7 @@ export interface RegistrationItem {
   nicMasked: string;
   email: string;
   mobile: string;
+  profilePhotoFileId?: string;
   requestedUserType: "EMPLOYEE" | "PARTNER_COORDINATOR";
   status: "PENDING" | "APPROVED" | "REJECTED";
   rejectionReason?: string;
@@ -162,6 +163,7 @@ export function RegistrationsQueueView({
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-[var(--border-subtle)] text-xs uppercase text-[var(--text-muted)]">
+              <th className="py-2 pr-4">Photo</th>
               <th className="py-2 pr-4">Applicant</th>
               <th className="py-2 pr-4">NIC (Masked)</th>
               <th className="py-2 pr-4">Email</th>
@@ -171,8 +173,33 @@ export function RegistrationsQueueView({
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-subtle)]">
-            {filtered.map((r) => (
+            {filtered.map((r) => {
+              const hasValidPhoto =
+                r.profilePhotoFileId && /^[0-9a-fA-F]{24}$/.test(r.profilePhotoFileId);
+              const initials = r.fullName
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((p) => p[0]?.toUpperCase() ?? "")
+                .join("");
+
+              return (
               <tr key={r.id}>
+                <td className="py-2.5 pr-4">
+                  {hasValidPhoto ? (
+                    <div className="h-9 w-9 overflow-hidden rounded-full border border-[var(--border-subtle)] bg-slate-100">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={`/api/files/${encodeURIComponent(r.profilePhotoFileId!)}`}
+                        alt={r.fullName}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--brand-accent-soft)] text-xs font-bold text-[var(--brand-primary)]">
+                      {initials || "U"}
+                    </span>
+                  )}
+                </td>
                 <td className="py-3 pr-4 font-medium">{r.fullName}</td>
                 <td className="py-3 pr-4 font-mono text-xs">{r.nicMasked}</td>
                 <td className="py-3 pr-4">{r.email}</td>
@@ -207,11 +234,12 @@ export function RegistrationsQueueView({
                   </td>
                 )}
               </tr>
-            ))}
+              );
+            })}
             {filtered.length === 0 && (
               <tr>
                 <td
-                  colSpan={canApprove ? 6 : 5}
+                  colSpan={canApprove ? 7 : 6}
                   className="py-8 text-center text-[var(--text-muted)]"
                 >
                   No {statusFilter === "ALL" ? "" : statusFilter.toLowerCase() + " "}

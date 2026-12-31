@@ -1,8 +1,12 @@
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
+import { Readable } from "stream";
+import { GridFSBucket, ObjectId } from "mongodb";
+import { getDb } from "./db";
 import { getEnv } from "./env";
 import { sha256Hex } from "./crypto";
+import { AuthError } from "@/modules/rbac/guard";
 
 export type FileCategory = "profile_photo" | "course_material" | "practical_evidence";
 
@@ -16,7 +20,7 @@ export interface StoredFileMeta {
 }
 
 const MAX_SIZES: Record<FileCategory, number> = {
-  profile_photo: 2 * 1024 * 1024, // 2 MB
+  profile_photo: 5 * 1024 * 1024, // 5 MB
   course_material: 10 * 1024 * 1024, // 10 MB
   practical_evidence: 10 * 1024 * 1024, // 10 MB
 };
@@ -114,21 +118,64 @@ export async function savePrivateFile(
 ): Promise<StoredFileMeta> {
   const env = getEnv();
   if (buffer.length === 0) {
-    throw new Error("Empty file upload is not allowed.");
+    throw new AuthError("Empty file upload is not allowed.", 400, "EMPTY_FILE");
   }
   if (buffer.length > MAX_SIZES[category]) {
-    throw new Error(
-      `File exceeds maximum allowed size of ${Math.round(MAX_SIZES[category] / (1024 * 1024))} MB.`
+    throw new AuthError(
+      `File exceeds maximum allowed size of ${Math.round(MAX_SIZES[category] / (1024 * 1024))} MB.`,
+      400,
+      "FILE_TOO_LARGE"
     );
   }
 
   const detected = detectFileSignature(buffer);
   if (!detected || !ALLOWED_MIMES[category].has(detected.mime)) {
-    throw new Error("Unsupported or mismatched file type signature.");
+    throw new AuthError(
+      "Unsupported or mismatched file type signature.",
+      400,
+      "UNSUPPORTED_FILE_TYPE"
+    );
+  }
+
+  const sha256 = sha256Hex(buffer);
+
+  const useGridFs =
+    env.STORAGE_ADAPTER === "mongodb_gridfs" ||
+    (env.STORAGE_ADAPTER === "dev_local" &&
+      Boolean(env.MONGODB_URI) &&
+      env.NODE_ENV !== "test");
+
+  if (useGridFs) {
+    const db = await getDb();
+    const bucket = new GridFSBucket(db, { bucketName: "privateFiles" });
+    const filename = `${category}/${crypto.randomUUID()}.${detected.ext}`;
+    const uploadStream = bucket.openUploadStream(filename, {
+      metadata: {
+        category,
+        mimeType: detected.mime,
+        sha256,
+        originalExt: detected.ext,
+      },
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      Readable.from(buffer)
+        .pipe(uploadStream)
+        .on("error", reject)
+        .on("finish", () => resolve());
+    });
+
+    return {
+      storageKey: `gridfs:${uploadStream.id.toHexString()}`,
+      mimeType: detected.mime,
+      sizeBytes: buffer.length,
+      sha256,
+      scanStatus: "UNSCANNED_DEV",
+      originalExt: detected.ext,
+    };
   }
 
   const storageKey = `${category}/${crypto.randomUUID()}.${detected.ext}`;
-  const sha256 = sha256Hex(buffer);
 
   if (env.STORAGE_ADAPTER === "dev_local") {
     const baseDir =
@@ -154,13 +201,35 @@ export async function savePrivateFile(
 }
 
 export async function readPrivateFile(storageKey: string): Promise<Buffer> {
+  if (storageKey.startsWith("gridfs:")) {
+    const idHex = storageKey.slice("gridfs:".length);
+    if (!ObjectId.isValid(idHex)) {
+      throw new AuthError("Invalid GridFS file ID.", 400, "INVALID_ID");
+    }
+    const db = await getDb();
+    const bucket = new GridFSBucket(db, { bucketName: "privateFiles" });
+    const chunks: Buffer[] = [];
+    try {
+      await new Promise<void>((resolve, reject) => {
+        bucket
+          .openDownloadStream(new ObjectId(idHex))
+          .on("data", (chunk: Buffer) => chunks.push(chunk))
+          .on("error", reject)
+          .on("end", () => resolve());
+      });
+    } catch {
+      throw new AuthError("File not found in storage.", 404, "FILE_NOT_FOUND");
+    }
+    return Buffer.concat(chunks);
+  }
+
   const env = getEnv();
   // Prevent path traversal
   if (storageKey.includes("..") || path.isAbsolute(storageKey)) {
     throw new Error("Invalid storage key.");
   }
 
-  if (env.STORAGE_ADAPTER === "dev_local") {
+  if (env.STORAGE_ADAPTER === "dev_local" || env.STORAGE_ADAPTER === "mongodb_gridfs") {
     const baseDir =
       process.env.VERCEL === "1"
         ? "/tmp/senu-lms-private-uploads"
@@ -169,7 +238,15 @@ export async function readPrivateFile(storageKey: string): Promise<Buffer> {
     if (!fullPath.startsWith(baseDir)) {
       throw new Error("Invalid storage path.");
     }
-    return fs.readFile(fullPath);
+    try {
+      return await fs.readFile(fullPath);
+    } catch {
+      throw new AuthError(
+        "File not found on this server. Please re-upload the file to store it in MongoDB GridFS.",
+        404,
+        "FILE_NOT_FOUND"
+      );
+    }
   }
 
   throw new Error("Cloudflare R2 / S3 read adapter not configured.");

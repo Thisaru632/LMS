@@ -73,7 +73,7 @@ export async function generateCertificatePdfBytes(
   };
 
   centerText(
-    "SENU CABS & TOURS  |  SENU TRAINING ACADEMY",
+    "SENU CABS & TOURS  |  SENU LEARNING ACADEMY",
     height - 95,
     14,
     fontBold,

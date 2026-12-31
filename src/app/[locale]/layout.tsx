@@ -6,7 +6,7 @@ import { routing, type AppLocale } from "@/i18n/routing";
 import "../globals.css";
 
 export const metadata: Metadata = {
-  title: "SENU Training Academy — Senu Cabs & Tours",
+  title: "SENU Learning Academy — Senu Cabs & Tours",
   description: "Standalone Learning & Certification Portal for Senu Cabs & Tours.",
 };
 
