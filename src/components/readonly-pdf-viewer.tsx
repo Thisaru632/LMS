@@ -86,7 +86,7 @@ export function ReadOnlyPdfViewer({
           if (cancelled) return;
           const page = await pdf.getPage(pageNum);
           const baseViewport = page.getViewport({ scale: 1 });
-          const fitScale = Math.min(1.6, availableWidth / baseViewport.width);
+          const fitScale = Math.min(2.4, availableWidth / baseViewport.width);
           const effectiveScale = fitScale * zoom;
           const viewport = page.getViewport({ scale: effectiveScale });
 
