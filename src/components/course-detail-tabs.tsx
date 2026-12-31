@@ -33,21 +33,26 @@ export function CourseDetailTabs({
       <div
         role="tablist"
         aria-label="Course materials"
-        className="inline-flex flex-wrap rounded-xl border border-[var(--border-subtle)] bg-white p-1 shadow-xs"
+        className="grid w-full grid-cols-2 gap-1 rounded-xl border border-[var(--border-subtle)] bg-white p-1 shadow-xs sm:inline-flex sm:w-auto"
       >
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === "pdf"}
           onClick={() => setActiveTab("pdf")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer sm:px-4 ${
             activeTab === "pdf"
               ? "bg-[var(--brand-primary)] text-white shadow-xs"
               : "text-[var(--text-muted)] hover:bg-slate-100 hover:text-[var(--text-primary)]"
           }`}
         >
-          <FileText className="h-4 w-4" aria-hidden="true" />
-          <span>{isSi ? "පාඨමාලා PDF සටහන්" : "Study Material (PDF)"}</span>
+          <FileText className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
+          <span className="truncate">
+            <span className="sm:hidden">{isSi ? "PDF සටහන්" : "Study PDF"}</span>
+            <span className="hidden sm:inline">
+              {isSi ? "පාඨමාලා PDF සටහන්" : "Study Material (PDF)"}
+            </span>
+          </span>
         </button>
 
         <button
@@ -55,16 +60,21 @@ export function CourseDetailTabs({
           role="tab"
           aria-selected={activeTab === "recordings"}
           onClick={() => setActiveTab("recordings")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer sm:px-4 ${
             activeTab === "recordings"
               ? "bg-[var(--brand-primary)] text-white shadow-xs"
               : "text-[var(--text-muted)] hover:bg-slate-100 hover:text-[var(--text-primary)]"
           }`}
         >
-          <Video className="h-4 w-4" aria-hidden="true" />
-          <span>{isSi ? "රැස්වීම් පටිගත කිරීම්" : "Meeting Recordings"}</span>
+          <Video className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
+          <span className="truncate">
+            <span className="sm:hidden">{isSi ? "පටිගත කිරීම්" : "Recordings"}</span>
+            <span className="hidden sm:inline">
+              {isSi ? "රැස්වීම් පටිගත කිරීම්" : "Meeting Recordings"}
+            </span>
+          </span>
           <span
-            className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] ${
               activeTab === "recordings"
                 ? "bg-white/20 text-white"
                 : "bg-slate-100 text-slate-600"
