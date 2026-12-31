@@ -26,6 +26,7 @@ export interface ModuleCourseItem {
   descriptionSi?: string;
   youtubeUrl: string;
   youtubeVideoId: string;
+  meetingRecordings?: Array<{ title?: string; url: string }>;
   pdfFileId?: string;
   pdfFileName?: string;
   completionDays: number;
@@ -53,6 +54,9 @@ export function ModuleCoursesView({
   const [description, setDescription] = useState("");
   const [descriptionSi, setDescriptionSi] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [recordings, setRecordings] = useState<
+    Array<{ title: string; url: string }>
+  >([]);
   const [completionDays, setCompletionDays] = useState(7);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [existingPdfId, setExistingPdfId] = useState<string | undefined>(undefined);
@@ -68,6 +72,7 @@ export function ModuleCoursesView({
     setDescription("");
     setDescriptionSi("");
     setYoutubeUrl("");
+    setRecordings([]);
     setCompletionDays(7);
     setPdfFile(null);
     setExistingPdfId(undefined);
@@ -83,6 +88,12 @@ export function ModuleCoursesView({
     setDescription(course.description);
     setDescriptionSi(course.descriptionSi ?? "");
     setYoutubeUrl(course.youtubeUrl);
+    setRecordings(
+      (course.meetingRecordings ?? []).map((r) => ({
+        title: r.title ?? "",
+        url: r.url,
+      }))
+    );
     setCompletionDays(course.completionDays);
     setPdfFile(null);
     setExistingPdfId(course.pdfFileId);
@@ -120,6 +131,13 @@ export function ModuleCoursesView({
         : `/api/training-modules/${moduleId}/courses`;
       const method = editing ? "PATCH" : "POST";
 
+      const cleanedRecordings = recordings
+        .map((r) => ({
+          ...(r.title.trim() ? { title: r.title.trim() } : {}),
+          url: r.url.trim(),
+        }))
+        .filter((r) => r.url.length > 0);
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
@@ -129,6 +147,7 @@ export function ModuleCoursesView({
           description: description.trim(),
           ...(descriptionSi.trim() ? { descriptionSi: descriptionSi.trim() } : {}),
           youtubeUrl: youtubeUrl.trim(),
+          meetingRecordings: cleanedRecordings,
           ...(pdfFileId ? { pdfFileId } : {}),
           ...(pdfFileName ? { pdfFileName } : {}),
           completionDays: Number(completionDays) || 7,
@@ -272,6 +291,18 @@ export function ModuleCoursesView({
                         <span className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-accent-soft)] px-2 py-0.5 font-semibold text-[var(--brand-primary)]">
                           <FileText className="h-3 w-3" aria-hidden="true" />
                           PDF
+                        </span>
+                      )}
+                      {(course.meetingRecordings?.length ?? 0) > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700 border border-indigo-200">
+                          <Video className="h-3 w-3" aria-hidden="true" />
+                          {course.meetingRecordings!.length > 1
+                            ? isSi
+                              ? `රෙකෝඩිං ${course.meetingRecordings!.length}`
+                              : `${course.meetingRecordings!.length} Recordings`
+                            : isSi
+                              ? "රෙකෝඩිං"
+                              : "Recording"}
                         </span>
                       )}
                     </div>
@@ -425,6 +456,82 @@ export function ModuleCoursesView({
                     className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
                   />
                 </div>
+              </div>
+
+              {/* Multiple Meeting Recording Links */}
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-slate-50 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--brand-primary)]">
+                    <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                    Meeting Recordings (Google Drive / YouTube — Optional)
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRecordings((prev) => [...prev, { title: "", url: "" }])
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--brand-primary)]/30 bg-white px-2.5 py-1 text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-accent-soft)] cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Add Link
+                  </button>
+                </div>
+
+                {recordings.length === 0 ? (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Click &ldquo;+ Add Link&rdquo; to attach one or more Google Drive or YouTube meeting recordings.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {recordings.map((rec, idx) => (
+                      <div
+                        key={idx}
+                        className="flex flex-col gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white p-2 sm:flex-row sm:items-center"
+                      >
+                        <input
+                          value={rec.title}
+                          onChange={(e) =>
+                            setRecordings((prev) =>
+                              prev.map((item, i) =>
+                                i === idx
+                                  ? { ...item, title: e.target.value }
+                                  : item
+                              )
+                            )
+                          }
+                          placeholder={`Recording #${idx + 1} title (optional)`}
+                          className="w-full rounded-md border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs sm:w-40"
+                        />
+                        <input
+                          type="url"
+                          required
+                          value={rec.url}
+                          onChange={(e) =>
+                            setRecordings((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, url: e.target.value } : item
+                              )
+                            )
+                          }
+                          placeholder="https://drive.google.com/file/d/... or https://youtu.be/..."
+                          className="flex-1 rounded-md border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRecordings((prev) =>
+                              prev.filter((_, i) => i !== idx)
+                            )
+                          }
+                          className="self-end rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 sm:self-center cursor-pointer"
+                          aria-label={`Remove recording ${idx + 1}`}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* PDF Upload */}

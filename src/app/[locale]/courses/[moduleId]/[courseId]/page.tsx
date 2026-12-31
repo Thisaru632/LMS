@@ -1,13 +1,26 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Clock, FileText } from "lucide-react";
+import { ArrowLeft, Clock } from "lucide-react";
 import { getCurrentActor } from "@/modules/identity/http";
 import {
+  extractYouTubeVideoId,
   getModuleCourseById,
   getTrainingModuleById,
 } from "@/modules/content/training-modules";
 import { AppShell } from "@/components/app-shell";
-import { ReadOnlyPdfViewer } from "@/components/readonly-pdf-viewer";
+import { CourseDetailTabs } from "@/components/course-detail-tabs";
+
+function getRecordingEmbedUrl(rawUrl: string): string | null {
+  const ytId = extractYouTubeVideoId(rawUrl);
+  if (ytId) {
+    return `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?rel=0`;
+  }
+  const driveMatch = rawUrl.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);
+  if (driveMatch) {
+    return `https://drive.google.com/file/d/${encodeURIComponent(driveMatch[1])}/preview`;
+  }
+  return null;
+}
 
 export default async function CourseDetailPage({
   params,
@@ -37,9 +50,15 @@ export default async function CourseDetailPage({
     ? course.descriptionSi || course.description
     : course.description;
 
+  const recordingsWithEmbed = course.meetingRecordings.map((rec) => ({
+    title: rec.title,
+    url: rec.url,
+    embedUrl: getRecordingEmbedUrl(rec.url),
+  }));
+
   return (
     <AppShell locale={locale} actor={actor}>
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="mx-auto w-full max-w-6xl xl:max-w-[1400px] space-y-6">
         {/* Back Link */}
         <div>
           <Link
@@ -87,26 +106,13 @@ export default async function CourseDetailPage({
           </div>
         </section>
 
-        {/* Below Video Slot: Read-Only PDF Content */}
-        {course.pdfFileId ? (
-          <ReadOnlyPdfViewer
-            fileId={course.pdfFileId}
-            fileName={course.pdfFileName}
-            locale={locKey}
-          />
-        ) : (
-          <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] bg-white p-8 text-center">
-            <FileText
-              className="mx-auto h-7 w-7 text-[var(--text-muted)] opacity-50"
-              aria-hidden="true"
-            />
-            <p className="mt-2 text-xs text-[var(--text-muted)]">
-              {isSi
-                ? "මෙම පාඨමාලාවට PDF ගොනුවක් අමුණා නැත."
-                : "No PDF study material attached to this course."}
-            </p>
-          </div>
-        )}
+        {/* Below Video Slot: Tabbed Study Material (PDF) & Meeting Recordings */}
+        <CourseDetailTabs
+          locale={locKey}
+          pdfFileId={course.pdfFileId}
+          pdfFileName={course.pdfFileName}
+          recordings={recordingsWithEmbed}
+        />
       </div>
     </AppShell>
   );

@@ -20,6 +20,8 @@ export interface DirectoryUserItem {
   fullName: string;
   email: string;
   nicMasked: string;
+  nic?: string;
+  profilePhotoFileId?: string;
   role: string;
   status: string;
   hasPassword?: boolean;
@@ -46,6 +48,12 @@ export function UsersDirectoryTable({
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
+
+  // Enlarged profile photo preview state
+  const [photoPreview, setPhotoPreview] = useState<{
+    url: string;
+    name: string;
+  } | null>(null);
 
   async function handleStatusToggle(user: DirectoryUserItem) {
     const isSuspended = user.status === "SUSPENDED";
@@ -210,6 +218,7 @@ export function UsersDirectoryTable({
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-[var(--border-subtle)] text-xs uppercase text-[var(--text-muted)]">
+              <th className="py-2 pr-4">Photo</th>
               <th className="py-2 pr-4">LMS ID</th>
               <th className="py-2 pr-4">Username</th>
               <th className="py-2 pr-4">Name</th>
@@ -225,15 +234,52 @@ export function UsersDirectoryTable({
               const isSelf = u.id === currentUserId;
               const isSuspended = u.status === "SUSPENDED";
               const isBusy = busyId === u.id;
+              const hasValidPhotoId =
+                u.profilePhotoFileId &&
+                /^[0-9a-fA-F]{24}$/.test(u.profilePhotoFileId);
+              const photoUrl =
+                hasValidPhotoId && !preview
+                  ? `/api/files/${encodeURIComponent(u.profilePhotoFileId!)}`
+                  : null;
+              const initials = u.fullName
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((p) => p[0]?.toUpperCase() ?? "")
+                .join("");
 
               return (
                 <tr key={u.id}>
+                  <td className="py-2.5 pr-4">
+                    {photoUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPhotoPreview({ url: photoUrl, name: u.fullName })
+                        }
+                        className="block h-9 w-9 overflow-hidden rounded-full border border-[var(--border-subtle)] bg-slate-100 cursor-pointer hover:ring-2 hover:ring-[var(--brand-primary)] transition"
+                        title={`View ${u.fullName}'s photo`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={photoUrl}
+                          alt={u.fullName}
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    ) : (
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--brand-accent-soft)] text-xs font-bold text-[var(--brand-primary)]">
+                        {initials || "U"}
+                      </span>
+                    )}
+                  </td>
                   <td className="py-3 pr-4 font-mono text-xs font-semibold">
                     {u.lmsId}
                   </td>
                   <td className="py-3 pr-4 font-mono text-xs">@{u.username}</td>
                   <td className="py-3 pr-4 font-medium">{u.fullName}</td>
-                  <td className="py-3 pr-4 font-mono text-xs">{u.nicMasked}</td>
+                  <td className="py-3 pr-4 font-mono text-xs">
+                    {u.nic || u.nicMasked}
+                  </td>
                   <td className="py-3 pr-4 text-xs">{u.role}</td>
                   <td className="py-3 pr-4">
                     <span
@@ -324,7 +370,7 @@ export function UsersDirectoryTable({
             {items.length === 0 && (
               <tr>
                 <td
-                  colSpan={canAct ? 8 : 7}
+                  colSpan={canAct ? 9 : 8}
                   className="py-8 text-center text-[var(--text-muted)]"
                 >
                   No users found.
@@ -426,6 +472,43 @@ export function UsersDirectoryTable({
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Enlarged Profile Photo Preview */}
+      {photoPreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPhotoPreview(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-700 bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5">
+              <span className="truncate text-sm font-bold text-[var(--brand-primary)]">
+                {photoPreview.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPhotoPreview(null)}
+                className="rounded-lg p-1 hover:bg-slate-100 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="bg-slate-100 p-3 flex justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={photoPreview.url}
+                alt={photoPreview.name}
+                className="max-h-80 w-auto rounded-xl object-contain"
+              />
+            </div>
           </div>
         </div>
       )}

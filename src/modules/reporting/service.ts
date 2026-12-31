@@ -224,11 +224,11 @@ export async function getScopedManagementAnalytics(
   const avgCoveragePct =
     videoDocs.length > 0
       ? Number(
-          (
-            videoDocs.reduce((sum, v) => sum + (v.coveragePct ?? 0), 0) /
-            videoDocs.length
-          ).toFixed(2)
-        )
+        (
+          videoDocs.reduce((sum, v) => sum + (v.coveragePct ?? 0), 0) /
+          videoDocs.length
+        ).toFixed(2)
+      )
       : 0;
 
   // Controlled LMS-only ranking (completed courses + avg best MCQ score; zero ERP/sales fabrication)
@@ -248,8 +248,8 @@ export async function getScopedManagementAnalytics(
       const avgScore =
         userScores.length > 0
           ? Number(
-              (userScores.reduce((s, n) => s + n, 0) / userScores.length).toFixed(2)
-            )
+            (userScores.reduce((s, n) => s + n, 0) / userScores.length).toFixed(2)
+          )
           : 0;
       return {
         lmsId: u.lmsId,
@@ -323,11 +323,11 @@ export async function exportAnalyticsExcel(
   const data = await getScopedManagementAnalytics(actor, filters);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "SENU Training Academy";
+  wb.creator = "SENU Learning Academy";
   wb.created = new Date();
 
   const summarySheet = wb.addWorksheet("Summary KPIs");
-  summarySheet.addRow(["SENU Training Academy — Scoped Management Report"]);
+  summarySheet.addRow(["SENU Learning Academy — Scoped Management Report"]);
   summarySheet.addRow(["Generated (UTC)", data.generatedAtUtc]);
   summarySheet.addRow(["Timezone", data.timezone]);
   summarySheet.addRow(["Note", data.disclaimer]);
@@ -381,7 +381,7 @@ export async function exportAnalyticsPdf(
   const fontReg = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
   let y = 790;
-  page.drawText("SENU Training Academy — Scoped Management Report", {
+  page.drawText("SENU Learning Academy — Scoped Management Report", {
     x: 48,
     y,
     size: 16,

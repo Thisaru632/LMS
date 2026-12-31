@@ -38,6 +38,7 @@ export interface AuthActor {
   username: string;
   email: string;
   fullName: string;
+  profilePhotoFileId?: string;
   role: RoleCode;
   permissions: Permission[];
   orgScope: OrgScope;

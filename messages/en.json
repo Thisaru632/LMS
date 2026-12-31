@@ -1,6 +1,6 @@
 {
   "brand": {
-    "name": "SENU Training Academy",
+    "name": "SENU Learning Academy",
     "company": "Senu Cabs & Tours",
     "tagline": "Standalone Learning & Certification Portal",
     "previewBadge": "PHASE 01 — PREVIEW SHELL"
@@ -17,7 +17,7 @@
     "logout": "Sign Out"
   },
   "auth": {
-    "loginTitle": "Sign in to SENU Training Academy",
+    "loginTitle": "Sign in to SENU Learning Academy",
     "loginSubtitle": "Use your email address or LMS username and password.",
     "identifierLabel": "Email or Username",
     "passwordLabel": "Password",

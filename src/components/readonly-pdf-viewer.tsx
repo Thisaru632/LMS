@@ -14,7 +14,7 @@ export function ReadOnlyPdfViewer({
 }) {
   const isSi = locale === "si";
   const containerRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1.25);
+  const [zoom, setZoom] = useState(1);
   const [numPages, setNumPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,12 +76,19 @@ export function ReadOnlyPdfViewer({
         if (!container) return;
         container.innerHTML = "";
 
+        const availableWidth = Math.max(
+          260,
+          (container.clientWidth || container.parentElement?.clientWidth || 680) - 24
+        );
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
         for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
           if (cancelled) return;
           const page = await pdf.getPage(pageNum);
-          const viewport = page.getViewport({ scale });
+          const baseViewport = page.getViewport({ scale: 1 });
+          const fitScale = Math.min(1.6, availableWidth / baseViewport.width);
+          const effectiveScale = fitScale * zoom;
+          const viewport = page.getViewport({ scale: effectiveScale });
 
           const wrapper = document.createElement("div");
           wrapper.className =
@@ -95,7 +102,7 @@ export function ReadOnlyPdfViewer({
             : `Page ${pageNum} of ${pdf.numPages}`;
 
           const canvasWrap = document.createElement("div");
-          canvasWrap.className = "flex justify-center bg-white p-2 overflow-x-auto";
+          canvasWrap.className = "bg-white p-2 overflow-x-auto";
 
           const canvas = document.createElement("canvas");
           const ctx = canvas.getContext("2d");
@@ -105,8 +112,8 @@ export function ReadOnlyPdfViewer({
           canvas.height = Math.floor(viewport.height * dpr);
           canvas.style.width = `${Math.floor(viewport.width)}px`;
           canvas.style.height = `${Math.floor(viewport.height)}px`;
-          canvas.style.maxWidth = "100%";
-          canvas.style.height = "auto";
+          canvas.style.display = "block";
+          canvas.style.margin = zoom <= 1 ? "0 auto" : "0";
 
           ctx.scale(dpr, dpr);
 
@@ -140,7 +147,7 @@ export function ReadOnlyPdfViewer({
     return () => {
       cancelled = true;
     };
-  }, [pdfBuffer, scale, isSi]);
+  }, [pdfBuffer, zoom, isSi]);
 
   return (
     <section
@@ -170,20 +177,20 @@ export function ReadOnlyPdfViewer({
         <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-slate-50 p-1">
           <button
             type="button"
-            onClick={() => setScale((s) => Math.max(0.75, Number((s - 0.25).toFixed(2))))}
-            disabled={scale <= 0.75 || loading}
+            onClick={() => setZoom((z) => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
+            disabled={zoom <= 0.75 || loading}
             className="rounded p-1 text-slate-600 hover:bg-white disabled:opacity-40 cursor-pointer"
             aria-label="Zoom out"
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </button>
           <span className="px-2 font-mono text-xs font-semibold text-slate-700">
-            {Math.round((scale / 1.25) * 100)}%
+            {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
-            onClick={() => setScale((s) => Math.min(2.25, Number((s + 0.25).toFixed(2))))}
-            disabled={scale >= 2.25 || loading}
+            onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+            disabled={zoom >= 2.5 || loading}
             className="rounded p-1 text-slate-600 hover:bg-white disabled:opacity-40 cursor-pointer"
             aria-label="Zoom in"
           >
@@ -210,7 +217,7 @@ export function ReadOnlyPdfViewer({
 
       <div
         ref={containerRef}
-        className={`mt-4 space-y-4 ${loading ? "hidden" : "block"}`}
+        className={`mt-4 space-y-4 ${loading ? "opacity-40 pointer-events-none" : "opacity-100"}`}
       />
     </section>
   );

@@ -21,12 +21,16 @@ const envSchema = z.object({
     .default(DEV_FALLBACK_NIC_KEY),
   SESSION_IDLE_TIMEOUT_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
   SESSION_ABSOLUTE_TIMEOUT_HOURS: z.coerce.number().int().min(1).max(168).default(12),
-  STORAGE_ADAPTER: z.enum(["dev_local", "r2_s3"]).default("dev_local"),
+  STORAGE_ADAPTER: z.enum(["mongodb_gridfs", "dev_local", "r2_s3"]).default("mongodb_gridfs"),
   LOCAL_STORAGE_DIR: z.string().default("./private-uploads"),
   EMAIL_ADAPTER: z.enum(["dev_mock", "smtp", "resend", "brevo"]).default("dev_mock"),
   EMAIL_FROM: z
     .string()
-    .default("SENU Training Academy <no-reply@academy.senutours.lk>"),
+    .default("SENU Learning Academy <no-reply@academy.senutours.lk>"),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
   ALLOW_TEST_SEED: z
     .string()
     .optional()

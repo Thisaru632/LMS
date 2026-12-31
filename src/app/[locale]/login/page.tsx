@@ -45,7 +45,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center px-4 py-8">
       <div className="mb-6 flex w-full max-w-md items-center justify-between">
-        <div className="flex items-center gap-2.5">
+        <Link href={`/${locale}`} className="flex items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--brand-primary)] to-[var(--brand-accent)] text-white shadow">
             <GraduationCap className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -53,7 +53,7 @@ export default function LoginPage() {
             <p className="font-bold text-[var(--brand-primary)]">{t("brand.name")}</p>
             <p className="text-xs text-[var(--text-muted)]">{t("brand.company")}</p>
           </div>
-        </div>
+        </Link>
         <LocaleSwitcher currentLocale={locale} />
       </div>
 

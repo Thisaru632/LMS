@@ -144,7 +144,8 @@ export function AppShell({
             }`}
           >
             <Link
-              href={`/${locale}/dashboard`}
+              href={`/${locale}`}
+              title="Go to Home"
               className="flex items-center gap-2.5 overflow-hidden"
             >
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--brand-primary)] to-[var(--brand-accent)] text-white shadow-xs">
@@ -236,7 +237,11 @@ export function AppShell({
             />
             <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl">
               <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3.5">
-                <div className="flex items-center gap-2.5">
+                <Link
+                  href={`/${locale}`}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2.5"
+                >
                   <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--brand-primary)] to-[var(--brand-accent)] text-white">
                     <GraduationCap className="h-5 w-5" />
                   </div>
@@ -248,7 +253,7 @@ export function AppShell({
                       {t("brand.company")}
                     </p>
                   </div>
-                </div>
+                </Link>
                 <button
                   type="button"
                   onClick={() => setMobileOpen(false)}
@@ -281,12 +286,14 @@ export function AppShell({
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <span className="font-bold text-sm text-[var(--brand-primary)] lg:hidden">
-                {t("brand.name")}
-              </span>
-              <span className="hidden lg:inline-block rounded-full bg-[var(--brand-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-primary)]">
-                {t("brand.company")} · {actor.role}
-              </span>
+              <Link
+                href={`/${locale}`}
+                title={t("brand.name")}
+                aria-label={t("brand.name")}
+                className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--brand-primary)] to-[var(--brand-accent)] text-white shadow-xs lg:hidden"
+              >
+                <GraduationCap className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
 
             <div className="flex items-center gap-2.5">
@@ -303,6 +310,37 @@ export function AppShell({
                 <Bell className="h-4 w-4" aria-hidden="true" />
               </Link>
               <LocaleSwitcher currentLocale={locale} />
+
+              {/* Logged-in User Profile Picture + Name */}
+              <Link
+                href={`/${locale}/profile`}
+                title={actor.fullName}
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-slate-50/80 p-0.5 sm:py-1 sm:pl-1 sm:pr-3 hover:bg-slate-100 transition-colors"
+              >
+                {actor.profilePhotoFileId &&
+                /^[0-9a-fA-F]{24}$/.test(actor.profilePhotoFileId) ? (
+                  <span className="h-7 w-7 shrink-0 overflow-hidden rounded-full border border-[var(--brand-primary)]/20 bg-slate-200">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/api/files/${encodeURIComponent(actor.profilePhotoFileId)}`}
+                      alt={actor.fullName}
+                      className="h-full w-full object-cover"
+                    />
+                  </span>
+                ) : (
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary)] text-[11px] font-bold text-white">
+                    {actor.fullName
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((p) => p[0]?.toUpperCase() ?? "")
+                      .join("") || "U"}
+                  </span>
+                )}
+                <span className="hidden max-w-[140px] truncate text-xs font-semibold text-[var(--text-primary)] sm:inline">
+                  {actor.fullName}
+                </span>
+              </Link>
+
               <Button
                 variant="outline"
                 size="sm"
@@ -315,7 +353,7 @@ export function AppShell({
             </div>
           </header>
 
-          <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+          <main id="main-content" className="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">
             {children}
           </main>
         </div>

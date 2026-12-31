@@ -1,6 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
+import nodemailer from "nodemailer";
 import { getEnv } from "./env";
 
 export interface OutboundEmail {
@@ -44,6 +45,35 @@ export async function sendEmail(
         "utf8"
       );
     }
+    return record;
+  }
+
+  if (env.EMAIL_ADAPTER === "smtp") {
+    if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASS) {
+      throw new Error(
+        "SMTP email adapter requires SMTP_HOST, SMTP_USER, and SMTP_PASS environment variables."
+      );
+    }
+
+    const cleanPass = env.SMTP_PASS.replace(/\s+/g, "");
+    const transporter = nodemailer.createTransport({
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
+      secure: env.SMTP_PORT === 465,
+      auth: {
+        user: env.SMTP_USER,
+        pass: cleanPass,
+      },
+    });
+
+    await transporter.sendMail({
+      from: env.EMAIL_FROM || `SENU Learning Academy <${env.SMTP_USER}>`,
+      to: record.to,
+      subject: record.subject,
+      text: record.text,
+      html: record.html,
+    });
+
     return record;
   }
 

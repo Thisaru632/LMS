@@ -201,6 +201,11 @@ export async function deleteTrainingModule(actor: AuthActor, id: string) {
 /*  Courses inside a Module                                           */
 /* ------------------------------------------------------------------ */
 
+export interface MeetingRecordingItem {
+  title?: string;
+  url: string;
+}
+
 export interface ModuleCourseDoc {
   _id?: ObjectId;
   moduleId: string;
@@ -210,6 +215,8 @@ export interface ModuleCourseDoc {
   descriptionSi?: string;
   youtubeUrl: string;
   youtubeVideoId: string;
+  meetingRecordingUrl?: string;
+  meetingRecordings?: MeetingRecordingItem[];
   pdfFileId?: string;
   pdfFileName?: string;
   completionDays: number;
@@ -234,11 +241,40 @@ export const moduleCourseInputSchema = z
     description: z.string().trim().min(2, "Description is required").max(2000),
     descriptionSi: z.string().trim().max(2000).optional(),
     youtubeUrl: z.string().trim().min(5, "YouTube video link is required").max(500),
+    meetingRecordingUrl: z
+      .string()
+      .trim()
+      .url("Meeting recording link must be a valid URL (Google Drive or YouTube)")
+      .max(1000)
+      .optional(),
+    meetingRecordings: z
+      .array(
+        z.object({
+          title: z.string().trim().max(160).optional(),
+          url: z
+            .string()
+            .trim()
+            .url("Each meeting recording link must be a valid URL")
+            .max(1000),
+        })
+      )
+      .max(20)
+      .optional(),
     pdfFileId: z.string().trim().optional(),
     pdfFileName: z.string().trim().max(260).optional(),
     completionDays: z.number().int().min(1).max(365),
   })
   .strict();
+
+function normalizeRecordings(d: ModuleCourseDoc): MeetingRecordingItem[] {
+  if (Array.isArray(d.meetingRecordings) && d.meetingRecordings.length > 0) {
+    return d.meetingRecordings;
+  }
+  if (d.meetingRecordingUrl) {
+    return [{ url: d.meetingRecordingUrl }];
+  }
+  return [];
+}
 
 export async function listModuleCourses(moduleId: string) {
   if (!ObjectId.isValid(moduleId)) return [];
@@ -253,6 +289,7 @@ export async function listModuleCourses(moduleId: string) {
     descriptionSi: d.descriptionSi,
     youtubeUrl: d.youtubeUrl,
     youtubeVideoId: d.youtubeVideoId,
+    meetingRecordings: normalizeRecordings(d),
     pdfFileId: d.pdfFileId,
     pdfFileName: d.pdfFileName,
     completionDays: d.completionDays,
@@ -274,6 +311,7 @@ export async function getModuleCourseById(courseId: string) {
     descriptionSi: d.descriptionSi,
     youtubeUrl: d.youtubeUrl,
     youtubeVideoId: d.youtubeVideoId,
+    meetingRecordings: normalizeRecordings(d),
     pdfFileId: d.pdfFileId,
     pdfFileName: d.pdfFileName,
     completionDays: d.completionDays,
@@ -315,6 +353,11 @@ export async function createModuleCourse(
     ...(input.descriptionSi ? { descriptionSi: input.descriptionSi } : {}),
     youtubeUrl: input.youtubeUrl,
     youtubeVideoId: ytId,
+    ...(input.meetingRecordings && input.meetingRecordings.length > 0
+      ? { meetingRecordings: input.meetingRecordings }
+      : input.meetingRecordingUrl
+        ? { meetingRecordings: [{ url: input.meetingRecordingUrl }] }
+        : {}),
     ...(input.pdfFileId ? { pdfFileId: input.pdfFileId } : {}),
     ...(input.pdfFileName ? { pdfFileName: input.pdfFileName } : {}),
     completionDays: input.completionDays,
@@ -344,6 +387,7 @@ export async function createModuleCourse(
     descriptionSi: doc.descriptionSi,
     youtubeUrl: doc.youtubeUrl,
     youtubeVideoId: doc.youtubeVideoId,
+    meetingRecordings: doc.meetingRecordings ?? [],
     pdfFileId: doc.pdfFileId,
     pdfFileName: doc.pdfFileName,
     completionDays: doc.completionDays,
@@ -381,6 +425,13 @@ export async function updateModuleCourse(
         descriptionSi: input.descriptionSi || undefined,
         youtubeUrl: input.youtubeUrl,
         youtubeVideoId: ytId,
+        meetingRecordingUrl: undefined,
+        meetingRecordings:
+          input.meetingRecordings && input.meetingRecordings.length > 0
+            ? input.meetingRecordings
+            : input.meetingRecordingUrl
+              ? [{ url: input.meetingRecordingUrl }]
+              : [],
         pdfFileId: input.pdfFileId || undefined,
         pdfFileName: input.pdfFileName || undefined,
         completionDays: input.completionDays,
