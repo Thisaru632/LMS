@@ -310,7 +310,7 @@ export function ModuleCoursesView({
                     <h3 className="mt-2.5 text-base font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)]">
                       {displayTitle}
                     </h3>
-                    <p className="mt-1 whitespace-pre-line text-sm text-[var(--text-muted)]">
+                    <p className="mt-1 line-clamp-4 whitespace-pre-line text-sm text-[var(--text-muted)]">
                       {displayDesc}
                     </p>
                   </div>
