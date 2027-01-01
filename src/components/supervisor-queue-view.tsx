@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -13,11 +14,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-interface SampleEssaySubmission {
+export interface EssaySubmissionRow {
   id: string;
   studentName: string;
   lmsId: string;
-  level: "LEVEL_1" | "LEVEL_2";
+  level: string;
   submittedAt: string;
   question: string;
   answer: string;
@@ -27,11 +28,11 @@ interface SampleEssaySubmission {
   status: "PENDING" | "PASSED" | "FAILED";
 }
 
-interface SampleStudentProgress {
+export interface StudentProgressRow {
   id: string;
   studentName: string;
   lmsId: string;
-  level: "LEVEL_1" | "LEVEL_2";
+  level: string;
   videosCompleted: string;
   callRecordsListened: string;
   mcqMarks: string;
@@ -39,79 +40,21 @@ interface SampleStudentProgress {
   completionStatus: "PENDING" | "COMPLETED" | "NOT_COMPLETED";
 }
 
-const INITIAL_ESSAYS: SampleEssaySubmission[] = [
-  {
-    id: "es-1",
-    studentName: "[SAMPLE] Kasun Perera",
-    lmsId: "LMS-000012",
-    level: "LEVEL_1",
-    submittedAt: "2026-12-29 14:20",
-    question:
-      "Explain the proper greeting and luggage-verification steps when handling an airport transfer inquiry.",
-    answer:
-      "First greet the customer politely using the Senu Cabs & Tours standard greeting, confirm flight arrival time, passenger count, and exact luggage count (large bags + hand luggage) before recommending the appropriate vehicle class.",
-    maxMarks: 20,
-    awardedMarks: null,
-    feedback: "",
-    status: "PENDING",
-  },
-  {
-    id: "es-2",
-    studentName: "[SAMPLE] Nimali Silva",
-    lmsId: "LMS-000015",
-    level: "LEVEL_2",
-    submittedAt: "2026-12-29 16:05",
-    question:
-      "How should a Partner Coordinator handle a last-minute route change from City to Mountain rate?",
-    answer:
-      "Verify the revised itinerary, recalculate the quotation using the approved Mountain rate sheet, inform the partner of the updated fare clearly before confirming, and log the change in the booking notes.",
-    maxMarks: 20,
-    awardedMarks: 18,
-    feedback: "Clear and accurate SOP sequence.",
-    status: "PASSED",
-  },
-];
-
-const INITIAL_STUDENTS: SampleStudentProgress[] = [
-  {
-    id: "st-1",
-    studentName: "[SAMPLE] Kasun Perera",
-    lmsId: "LMS-000012",
-    level: "LEVEL_1",
-    videosCompleted: "6 / 6",
-    callRecordsListened: "4 / 4",
-    mcqMarks: "88%",
-    essayMarks: "Pending",
-    completionStatus: "PENDING",
-  },
-  {
-    id: "st-2",
-    studentName: "[SAMPLE] Nimali Silva",
-    lmsId: "LMS-000015",
-    level: "LEVEL_2",
-    videosCompleted: "8 / 8",
-    callRecordsListened: "5 / 5",
-    mcqMarks: "92%",
-    essayMarks: "18 / 20",
-    completionStatus: "PENDING",
-  },
-  {
-    id: "st-3",
-    studentName: "[SAMPLE] Dilshan Fernando",
-    lmsId: "LMS-000019",
-    level: "LEVEL_1",
-    videosCompleted: "5 / 6",
-    callRecordsListened: "2 / 4",
-    mcqMarks: "64%",
-    essayMarks: "11 / 20",
-    completionStatus: "NOT_COMPLETED",
-  },
-];
-
-export function SupervisorQueueView({ isSuperAdmin }: { isSuperAdmin: boolean }) {
+export function SupervisorQueueView({
+  isSuperAdmin,
+  initialEssays = [],
+  initialStudents = [],
+}: {
+  isSuperAdmin: boolean;
+  initialEssays?: EssaySubmissionRow[];
+  initialStudents?: StudentProgressRow[];
+}) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<"essays" | "progress">("essays");
-  const [essays, setEssays] = useState<SampleEssaySubmission[]>(INITIAL_ESSAYS);
-  const [students, setStudents] = useState<SampleStudentProgress[]>(INITIAL_STUDENTS);
+  const [essays, setEssays] = useState<EssaySubmissionRow[]>(initialEssays);
+  const [students, setStudents] = useState<StudentProgressRow[]>(initialStudents);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [gradeError, setGradeError] = useState<string | null>(null);
 
   // Filters for Student Progress tab
   const [levelFilter, setLevelFilter] = useState<"ALL" | "LEVEL_1" | "LEVEL_2">("ALL");
@@ -121,23 +64,49 @@ export function SupervisorQueueView({ isSuperAdmin }: { isSuperAdmin: boolean })
   const [draftMarks, setDraftMarks] = useState<Record<string, string>>({});
   const [draftFeedback, setDraftFeedback] = useState<Record<string, string>>({});
 
-  function handleGradeEssay(id: string, decision: "PASSED" | "FAILED") {
+  async function handleGradeEssay(id: string, decision: "PASSED" | "FAILED") {
     const rawMark = draftMarks[id];
     const markNum = rawMark !== undefined && rawMark !== "" ? Number(rawMark) : 0;
-    const fb = draftFeedback[id] ?? "";
+    const fb =
+      (draftFeedback[id] ?? "").trim() ||
+      (decision === "PASSED" ? "Approved" : "Needs rework");
 
-    setEssays((prev) =>
-      prev.map((e) =>
-        e.id === id
-          ? {
-              ...e,
-              awardedMarks: markNum,
-              feedback: fb || (decision === "PASSED" ? "Approved" : "Needs rework"),
-              status: decision,
-            }
-          : e
-      )
-    );
+    setGradeError(null);
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/exams/essays/submissions/${id}/grade`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          awardedMarks: markNum,
+          passed: decision === "PASSED",
+          feedback: fb,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setGradeError(data.error ?? "Failed to save grade.");
+        return;
+      }
+
+      setEssays((prev) =>
+        prev.map((e) =>
+          e.id === id
+            ? {
+                ...e,
+                awardedMarks: markNum,
+                feedback: fb,
+                status: decision,
+              }
+            : e
+        )
+      );
+      router.refresh();
+    } catch {
+      setGradeError("Network error while saving grade.");
+    } finally {
+      setBusyId(null);
+    }
   }
 
   function handleSetCompletion(
@@ -180,9 +149,6 @@ export function SupervisorQueueView({ isSuperAdmin }: { isSuperAdmin: boolean })
             </p>
           </div>
         </div>
-        <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-semibold text-amber-900">
-          FRONTEND UI PREVIEW (SAMPLE DATA)
-        </span>
       </div>
 
       {/* 2-Tab Switcher */}
@@ -243,7 +209,20 @@ export function SupervisorQueueView({ isSuperAdmin }: { isSuperAdmin: boolean })
       {/* TAB 1: Essay Submissions */}
       {activeTab === "essays" && (
         <section className="space-y-3">
-          {essays.map((item) => (
+          {gradeError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+            >
+              {gradeError}
+            </div>
+          )}
+          {essays.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] bg-white p-10 text-center text-xs text-[var(--text-muted)]">
+              No essay submissions yet.
+            </div>
+          ) : (
+            essays.map((item) => (
             <article
               key={item.id}
               className="rounded-2xl border border-[var(--border-subtle)] bg-white p-5 shadow-xs space-y-3"
@@ -315,6 +294,7 @@ export function SupervisorQueueView({ isSuperAdmin }: { isSuperAdmin: boolean })
                   <Button
                     size="sm"
                     variant="accent"
+                    disabled={busyId === item.id}
                     onClick={() => handleGradeEssay(item.id, "PASSED")}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -323,6 +303,7 @@ export function SupervisorQueueView({ isSuperAdmin }: { isSuperAdmin: boolean })
                   <Button
                     size="sm"
                     variant="destructive"
+                    disabled={busyId === item.id}
                     onClick={() => handleGradeEssay(item.id, "FAILED")}
                   >
                     <XCircle className="h-3.5 w-3.5" />
@@ -331,7 +312,8 @@ export function SupervisorQueueView({ isSuperAdmin }: { isSuperAdmin: boolean })
                 </div>
               </div>
             </article>
-          ))}
+            ))
+          )}
         </section>
       )}
 
@@ -456,7 +438,9 @@ export function SupervisorQueueView({ isSuperAdmin }: { isSuperAdmin: boolean })
                 {filteredStudents.length === 0 && (
                   <tr>
                     <td colSpan={9} className="py-8 text-center text-[var(--text-muted)]">
-                      No matching students found.
+                      {students.length === 0
+                        ? "No student progress records yet."
+                        : "No matching students found."}
                     </td>
                   </tr>
                 )}
